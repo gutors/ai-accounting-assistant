@@ -1,0 +1,23 @@
+[
+  {
+    "file": "public/piloto.html",
+    "old": "Depois, R$ 99 por organização ao mês, se quiser continuar.",
+    "new": "Depois, R$ 199 por organização ao mês, se quiser continuar.",
+    "proof": "bin/rspec spec/requests/pilot_offer_spec.rb -e \"offers an assisted close\"",
+    "label": "incorrect continuation price"
+  },
+  {
+    "file": "public/piloto.html",
+    "old": "O pagamento fica pendente. A coordenação junta o documento ou registra uma exceção documental antes de fechar o mês.",
+    "new": "O pagamento é fechado automaticamente sem documento.",
+    "proof": "bin/rspec spec/requests/pilot_offer_spec.rb -e \"explains qualification\"",
+    "label": "missing document guard"
+  },
+  {
+    "file": "docs/piloto-comercial/README.md",
+    "old": "## Acompanhamento dos três pilotos",
+    "new": "## Acompanhamento de um piloto",
+    "proof": "bin/rspec spec/requests/pilot_offer_spec.rb -e \"connects prospecting\"",
+    "label": "pilot target reduced"
+  }
+]
