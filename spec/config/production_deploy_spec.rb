@@ -15,8 +15,10 @@ RSpec.describe "Production deploy config" do
   it "production databases take host from DB_HOST" do
     production = read("config/database.yml").split(/^production:/, 2).last
 
-    expect(production.scan(/host:\s*<%= ENV\["DB_HOST"\] %>/).size).to be >= 1
-    expect(production).to include('ENV["DB_HOST"]')
+    %w[primary cache queue cable].each do |role|
+      block = production[/^  #{role}:.*?(?=^  [a-z]|\z)/m]
+      expect(block).to include('host: <%= ENV["DB_HOST"] %>')
+    end
   end
 
   it "production databases keep the four production names" do
@@ -29,7 +31,7 @@ RSpec.describe "Production deploy config" do
   end
 
   it "production image sets SOLID_QUEUE_IN_PUMA" do
-    expect(read("Dockerfile")).to match(/SOLID_QUEUE_IN_PUMA/)
+    expect(read("Dockerfile")).to include('SOLID_QUEUE_IN_PUMA="1"')
   end
 
   it "production excludes /up from the SSL redirect" do
@@ -44,8 +46,7 @@ RSpec.describe "Production deploy config" do
 
     expect(production).to include("app.gutors.com.br")
     expect(production).to include("config.hosts")
-    expect(production).to include("config.host_authorization")
-    expect(production).to include('request.path == "/up"')
+    expect(production).to match(/config\.host_authorization\s*=\s*\{\s*exclude:.*request\.path == "\/up"/)
   end
 
   it "Kamal proxy host is app.gutors.com.br" do
@@ -59,7 +60,7 @@ RSpec.describe "Production deploy config" do
   end
 
   it "Kamal mounts a volume at /rails/storage" do
-    expect(read("config/deploy.yml")).to include("/rails/storage")
+    expect(read("config/deploy.yml")).to match(/volumes:\n(?:  - .+\n)*  - "[^"]+:\/rails\/storage"/)
   end
 
   it "Kamal accessory uses postgres 16" do
@@ -95,7 +96,7 @@ RSpec.describe "Production deploy config" do
     workflow = read(".github/workflows/deploy.yml")
 
     expect(workflow).to include("https://app.gutors.com.br/up")
-    expect(workflow).to include("200")
+    expect(workflow).to include('test "$code" = "200"')
   end
 
   it "deploy workflow contains no live secret values" do
