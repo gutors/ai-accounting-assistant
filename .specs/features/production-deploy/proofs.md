@@ -1,8 +1,8 @@
 # production-deploy proofs
 
-**HEAD**: 73b539b
+**HEAD**: 8e879be
 **Tree**: clean
-**Result**: 25 pass, 0 fail; mutations 0 killed, 0 not
+**Result**: 25 pass, 0 fail; mutations 3 killed, 0 not
 
 | Check | Proof | Ran | Passed | Result |
 | --- | --- | --- | --- | --- |
@@ -31,3 +31,11 @@
 | C23 | `bin/rspec spec/config/production_deploy_spec.rb -e "deploy runbook names the VPS cutover steps"` | count unknown | - | pass |
 | Build | `bin/rubocop` | - | - | pass |
 | Build | `bin/erb_lint --lint-all` | - | - | pass |
+
+## Mutations
+
+| Mutation | Location | Killed |
+| --- | --- | --- |
+| Active Storage service local -> amazon | `config/environments/production.rb:33` | yes |
+| cache host DB_HOST -> localhost | `config/database.yml:96` | yes |
+| proxy response timeout 300 -> 299 | `config/deploy.yml:18` | yes |

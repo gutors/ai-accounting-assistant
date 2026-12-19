@@ -1,0 +1,23 @@
+[
+  {
+    "file": "config/environments/production.rb",
+    "old": "config.active_storage.service = :local",
+    "new": "config.active_storage.service = :amazon",
+    "proof": "bin/rspec spec/config/production_deploy_spec.rb -e \"production Active Storage uses local Disk\"",
+    "label": "Active Storage service local -> amazon"
+  },
+  {
+    "file": "config/database.yml",
+    "old": "    database: ai_accounting_assistant_production_cache\n    migrations_paths: db/cache_migrate\n    host: <%= ENV[\"DB_HOST\"] %>",
+    "new": "    database: ai_accounting_assistant_production_cache\n    migrations_paths: db/cache_migrate\n    host: localhost",
+    "proof": "bin/rspec spec/config/production_deploy_spec.rb -e \"production databases take host from DB_HOST\"",
+    "label": "cache host DB_HOST -> localhost"
+  },
+  {
+    "file": "config/deploy.yml",
+    "old": "response_timeout: 300",
+    "new": "response_timeout: 299",
+    "proof": "bin/rspec spec/config/production_deploy_spec.rb -e \"Kamal proxy response timeout is at least 300\"",
+    "label": "proxy response timeout 300 -> 299"
+  }
+]

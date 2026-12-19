@@ -114,7 +114,7 @@ Proof: `bin/rspec spec/config/production_deploy_spec.rb -e "deploy runbook names
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** Verifier at `73b539b` (pending)
-- **Boundary:** C1-C23 closed at `73b539b`
+- **Dispatched:** Verifier at `8a88363` returned FAIL; fixes closed at `8e879be`
+- **Boundary:** C1-C23 closed at `8e879be`
 - **Abandoned:** none
 - **Walked:** n/a - no screen
