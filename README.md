@@ -129,17 +129,17 @@ Product decisions live in the [monthly close map](https://github.com/gutors/ai-a
 
 ## Platform (v1)
 
-Locked. Detail and rejected alternatives: [ADR-0001](docs/adr/0001-rails-8-hotwire.md).
+Locked. Detail and rejected alternatives: [ADR-0001](docs/adr/0001-rails-8-hotwire.md), [ADR-0017](docs/adr/0017-always-on-vm-kamal.md), [ADR-0018](docs/adr/0018-on-box-postgres-and-disk-volume.md).
 
 | Piece | Choice |
 | --- | --- |
 | App | Rails 8, one process (Puma), server-rendered HTML with Hotwire (Turbo + Stimulus) |
 | UI | Tailwind, locale `pt-BR` |
-| Data | PostgreSQL, Active Record; money in integer cents (`bigint`) |
+| Data | PostgreSQL on the same VM, Active Record; money in integer cents (`bigint`) |
 | Auth | Google OIDC (`openid email`); app session. The account that writes to Drive is not the operator login |
-| Working files | Opaque object store (container disk is ephemeral) |
+| Working files | Active Storage Disk on a persistent volume (container disk is ephemeral) |
 | Package archive | Drive, only at close-for-send / restore the month folder |
-| Deploy | Container that sleeps when idle; timeout in minutes (enough for close-for-send). Host brand is not locked |
+| Deploy | Always-on Ubuntu VM, Docker + Kamal; timeout in minutes (enough for close-for-send). Host brand is not locked |
 | Tests | RSpec (`bin/rspec`) |
 
 ## Out of this version
@@ -155,6 +155,7 @@ Locked. Detail and rejected alternatives: [ADR-0001](docs/adr/0001-rails-8-hotwi
 | [`GLOSSARY.md`](GLOSSARY.md) | Domain glossary |
 | [Issue #1](https://github.com/gutors/ai-accounting-assistant/issues/1) | Product map |
 | [`docs/adr/`](docs/adr/) | Platform decisions |
+| [`docs/deploy.md`](docs/deploy.md) | Production deploy runbook |
 | [`AGENTS.md`](AGENTS.md) | How agents work in this repo |
 | [`README.pt-BR.md`](README.pt-BR.md) | This README in Portuguese |
 

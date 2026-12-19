@@ -14,7 +14,7 @@ Drive writer tokens, A1 unwrap, and SEFAZ mTLS stay on the server — never in v
 
 - Money: integer cents (`bigint` columns, Ruby `Integer`), never `Float` or `BigDecimal` for domain amounts
 - Active Record for persistence. Keep queries out of views and Stimulus controllers
-- Working files (photos, XML, statements) go through the blob/object-store interface, not durable writes under `Rails.root` or the container disk. Drive is only the **package archive** at **close-for-send**
+- Working files (photos, XML, statements) go through Active Storage, not durable writes under `Rails.root` or the container filesystem. Production Disk lives on the persistent volume at `/rails/storage`. Drive is only the **package archive** at **close-for-send**
 - User-facing copy: Portuguese (Brazil), default locale `pt-BR`. Glossary: `GLOSSARY.md`
 
 ```ruby

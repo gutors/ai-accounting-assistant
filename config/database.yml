@@ -90,15 +90,19 @@ production:
     database: ai_accounting_assistant_production
     username: ai_accounting_assistant
     password: <%= ENV["AI_ACCOUNTING_ASSISTANT_DATABASE_PASSWORD"] %>
+    host: <%= ENV["DB_HOST"] %>
   cache:
     <<: *primary_production
     database: ai_accounting_assistant_production_cache
     migrations_paths: db/cache_migrate
+    host: <%= ENV["DB_HOST"] %>
   queue:
     <<: *primary_production
     database: ai_accounting_assistant_production_queue
     migrations_paths: db/queue_migrate
+    host: <%= ENV["DB_HOST"] %>
   cable:
     <<: *primary_production
     database: ai_accounting_assistant_production_cable
     migrations_paths: db/cable_migrate
+    host: <%= ENV["DB_HOST"] %>

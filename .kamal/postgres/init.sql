@@ -1,0 +1,3 @@
+CREATE DATABASE ai_accounting_assistant_production_cache;
+CREATE DATABASE ai_accounting_assistant_production_queue;
+CREATE DATABASE ai_accounting_assistant_production_cable;

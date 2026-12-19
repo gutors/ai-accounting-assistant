@@ -26,13 +26,13 @@ When a criterion cites a capture, the screens path runs — do not skip pictures
 
 Platform v1 (locked — do not reopen inside a feature plan. A live architecture alternative is an ADR first, then a Landing row):
 
-- **App:** Rails 8, one process (Puma: UI + server). Server-rendered HTML with **Hotwire** (Turbo + Stimulus). Deploy as a **scale-to-zero container** (sleeps when idle; request timeout in minutes — enough for **close-for-send**). Not Lambda/Vercel-style functions as the primary runtime; not a 24h VM as the cost model. Local: `bin/rails server`. Host brand (Cloud Run, Fly, …) is not locked.
+- **App:** Rails 8, one process (Puma: UI + server). Server-rendered HTML with **Hotwire** (Turbo + Stimulus). Deploy as an **always-on Ubuntu VM** (Docker + Kamal over SSH; request timeout in minutes — enough for **close-for-send**). Not Lambda/Vercel-style functions as the primary runtime. Local: `bin/rails server`. Host brand (EC2, a personal VPS, …) is not locked. See ADR-0017.
 - **Operator auth:** Google OIDC on the server (`openid email`); app session; `email_verified` plus invite-email match. No Drive scopes on operator login. **Account** ≠ Drive writer. Pick the OmniAuth/OIDC gem in Landing of the first auth feature — do not invent Devise “because Rails”.
 - **Drive:** dedicated writer Google account (OAuth refresh token on the server). The coordinator shares the existing **package archive** folder with that account; the app writes `{YYYY-MM}` (**month folder**) at **close-for-send**.
-- **Data:** PostgreSQL via Active Record. Money: integer cents (`bigint`, Ruby `Integer`), never `Float` or `BigDecimal` for domain amounts. Compute may scale to zero (same idle-cost idea); brand is not locked.
+- **Data:** PostgreSQL via Active Record. Money: integer cents (`bigint`, Ruby `Integer`), never `Float` or `BigDecimal` for domain amounts. Production Postgres runs on the same VM as the app (ADR-0018); brand of a later managed host is not locked.
 - **Jobs:** Active Job; Solid Queue is the Rails 8 default (no Redis). **Close-for-send** may stay an in-request long job (timeout in minutes) or run as a job — pick in Landing of that feature.
 - **SEFAZ certificate:** A1 `.pfx` + passphrase encrypted in Postgres; wrapping key in the process environment. Identified consulta (mTLS) on the server, including when a **Submitter** triggers it unattended.
-- **Working files:** opaque object store from v1 (container disk is ephemeral). Drive only at close-for-send / month-folder restore. Metadata in Postgres. No second database. Local dev may use a disk adapter of the same blob interface. Brand (S3, GCS, …) is not locked. Active Storage only if Landing of the first file feature chooses it as that interface.
+- **Working files:** Active Storage. Production uses Disk on a persistent volume at `/rails/storage` (container filesystem stays ephemeral). Drive only at close-for-send / month-folder restore. Metadata in Postgres. No second database. Local dev uses the Disk adapter. A later object-store brand (S3, GCS, …) needs an ADR. See ADR-0018.
 - **Tests:** RSpec (`spec/`). Decision tables and guards are proven at their own layer, one asserted case per enumerated member; HTTP boundaries also get a request spec. See `.cursor/rules/rails.mdc`.
 - Conventions: `.cursor/rules/rails.mdc` (loads when Ruby/ERB/Gemfile is in play).
 
@@ -78,7 +78,7 @@ When `Gemfile` exists, use `bin/rails`, `bin/rspec`, and other `bin/` wrappers. 
 - Load extra skills unless the user asks or the task clearly requires them.
 - Use floating-point types for money (`Float`, `BigDecimal` for domain amounts).
 - Attach Drive OAuth to operator login, or treat the writer Google account as **Account**.
-- Choose hosting vendor, object-store brand, GCP project, or KMS unless the user reopens platform. The **pattern** is locked: scale-to-zero container + object store + Postgres that may sleep.
+- Choose hosting vendor, object-store brand, GCP project, or KMS unless the user reopens platform. The **pattern** is locked: always-on VM + Docker/Kamal + on-box Postgres + Disk volume for working files (ADR-0017, ADR-0018).
 - Put close-for-send or A1/SEFAZ mTLS in short-lived functions (Lambda, Vercel Hobby timeouts) as the home of that work.
 - Treat the container filesystem as durable storage for photos, XML, or statements.
 - Implement Open Finance consent, a BCB receptor, NF-e issuance, accountant login, or organization CNPJ as a setup field.

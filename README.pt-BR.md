@@ -129,17 +129,17 @@ As decisões de produto estão no [mapa do fechamento mensal](https://github.com
 
 ## Plataforma (v1)
 
-Travada. Detalhe e alternativas rejeitadas: [ADR-0001](docs/adr/0001-rails-8-hotwire.md).
+Travada. Detalhe e alternativas rejeitadas: [ADR-0001](docs/adr/0001-rails-8-hotwire.md), [ADR-0017](docs/adr/0017-always-on-vm-kamal.md), [ADR-0018](docs/adr/0018-on-box-postgres-and-disk-volume.md).
 
 | Peça | Escolha |
 | --- | --- |
 | App | Rails 8, um processo (Puma), HTML no servidor com Hotwire (Turbo + Stimulus) |
 | UI | Tailwind, locale `pt-BR` |
-| Dados | PostgreSQL, Active Record; dinheiro em cents inteiros (`bigint`) |
+| Dados | PostgreSQL na mesma VM, Active Record; dinheiro em cents inteiros (`bigint`) |
 | Auth | Google OIDC (`openid email`); sessão da app. A conta que escreve no Drive não é o login do operador |
-| Arquivos de trabalho | Object store opaco (disco do container é efêmero) |
+| Arquivos de trabalho | Active Storage Disk em volume persistente (disco do container é efêmero) |
 | Arquivo do pacote | Drive, só no fechar para envio / restaurar a pasta do mês |
-| Deploy | Container que dorme quando ocioso; timeout de minutos (cabe o fechar para envio). Marca de host não está travada |
+| Deploy | VM Ubuntu sempre ligada, Docker + Kamal; timeout de minutos (cabe o fechar para envio). Marca de host não está travada |
 | Testes | RSpec (`bin/rspec`) |
 
 ## Fora desta versão
@@ -155,6 +155,7 @@ Travada. Detalhe e alternativas rejeitadas: [ADR-0001](docs/adr/0001-rails-8-hot
 | [`GLOSSARY.md`](GLOSSARY.md) | Glossário do domínio |
 | [Issue #1](https://github.com/gutors/ai-accounting-assistant/issues/1) | Mapa de produto |
 | [`docs/adr/`](docs/adr/) | Decisões de plataforma |
+| [`docs/deploy.md`](docs/deploy.md) | Runbook de deploy de produção |
 | [`AGENTS.md`](AGENTS.md) | Como agentes trabalham neste repo |
 | [`README.md`](README.md) | Este README em inglês |
 

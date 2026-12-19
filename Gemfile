@@ -90,4 +90,7 @@ group :development do
 
   # Pre-commit (CI-04): RuboCop + erb_lint on staged files. Install hooks with bin/lefthook install.
   gem "lefthook", require: false
+
+  # SSH deploy to the always-on VM (ADR-0017). Not loaded in the production image.
+  gem "kamal", require: false
 end

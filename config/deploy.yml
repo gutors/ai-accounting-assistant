@@ -1,0 +1,78 @@
+# Portable Kamal deploy: EC2 now, any Ubuntu VPS later (ADR-0017, ADR-0018).
+# Host address comes from DEPLOY_HOST. Secrets come from the environment via .kamal/secrets.
+
+service: ai-accounting-assistant
+image: gutors/ai-accounting-assistant
+
+servers:
+  web:
+    - <%= ENV.fetch("DEPLOY_HOST") %>
+
+ssh:
+  user: ubuntu
+
+proxy:
+  ssl: true
+  host: app.gutors.com.br
+  app_port: 80
+  response_timeout: 300
+  forward_headers: true
+  healthcheck:
+    path: /up
+    interval: 3
+    timeout: 5
+  buffering:
+    max_request_body: 52_428_800
+
+registry:
+  server: ghcr.io
+  username:
+    - KAMAL_REGISTRY_USERNAME
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  cache:
+    type: registry
+    options: mode=max,image-manifest=true,oci-mediatypes=true
+
+env:
+  clear:
+    SOLID_QUEUE_IN_PUMA: "1"
+    APP_HOST: app.gutors.com.br
+    MAILER_HOST: app.gutors.com.br
+    DB_HOST: ai-accounting-assistant-db
+    RAILS_LOG_LEVEL: info
+  secret:
+    - RAILS_MASTER_KEY
+    - AI_ACCOUNTING_ASSISTANT_DATABASE_PASSWORD
+    - GOOGLE_CLIENT_ID
+    - GOOGLE_CLIENT_SECRET
+    - ADMINISTRATOR_EMAIL
+    - MAIL_FROM
+    - SMTP_ADDRESS
+    - SMTP_PORT
+    - SMTP_USER_NAME
+    - SMTP_PASSWORD
+    - GOOGLE_DRIVE_REFRESH_TOKEN
+    - SEFAZ_WRAP_KEY
+
+volumes:
+  - "ai_accounting_assistant_storage:/rails/storage"
+
+accessories:
+  db:
+    image: postgres:16
+    host: <%= ENV.fetch("DEPLOY_HOST") %>
+    port: "127.0.0.1:5432:5432"
+    env:
+      clear:
+        POSTGRES_USER: ai_accounting_assistant
+        POSTGRES_DB: ai_accounting_assistant_production
+      secret:
+        - POSTGRES_PASSWORD
+    files:
+      - .kamal/postgres/init.sql:/docker-entrypoint-initdb.d/01-extra-databases.sql
+    directories:
+      - data:/var/lib/postgresql/data
