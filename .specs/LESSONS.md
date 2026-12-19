@@ -122,6 +122,36 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: C5 (matches)
 - last seen: 2026-11-24T20:57:58Z
 
+### L-033 - When a claim names every member of a set, assert each member; a count of at least one lets the others drift.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `deploy` · harmful: 0
+- features: production-deploy
+- evidence: C2 (deploy)
+- last seen: 2026-12-19T15:08:58Z
+
+### L-034 - A host-authorization proof must match the host_authorization exclude itself, not a shared /up string that SSL redirect also contains.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `deploy` · harmful: 0
+- features: production-deploy
+- evidence: C7 (deploy)
+- last seen: 2026-12-19T15:08:58Z
+
+### L-035 - A deploy health proof must assert the workflow fails unless the status is 200, not merely that the digits 200 appear.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `deploy` · harmful: 0
+- features: production-deploy
+- evidence: C17 (deploy)
+- last seen: 2026-12-19T15:08:58Z
+
+### L-036 - An image ENV proof must assert the assignment the process reads, not that the variable name appears somewhere in the Dockerfile.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `deploy` · harmful: 0
+- features: production-deploy
+- evidence: C4 (deploy)
+- last seen: 2026-12-19T15:08:58Z
+
+### L-037 - A volume proof must assert the mount mapping onto the path, not that the path string appears in the deploy file.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `deploy` · harmful: 0
+- features: production-deploy
+- evidence: C11 (deploy)
+- last seen: 2026-12-19T15:08:58Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

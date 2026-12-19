@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 33,
+  "next_id": 38,
   "lessons": [
     {
       "id": "L-015",
@@ -328,6 +328,96 @@
       ],
       "created": "2026-11-24T20:57:58Z",
       "last_seen": "2026-11-24T20:57:58Z"
+    },
+    {
+      "id": "L-033",
+      "key": "surviving_mutant::when a claim names every member of a set assert each member a count of at least one lets the others drift",
+      "text": "When a claim names every member of a set, assert each member; a count of at least one lets the others drift.",
+      "signal": "surviving_mutant",
+      "scope": "deploy",
+      "status": "candidate",
+      "features": [
+        "production-deploy"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C2 (deploy)"
+      ],
+      "created": "2026-12-19T15:08:58Z",
+      "last_seen": "2026-12-19T15:08:58Z"
+    },
+    {
+      "id": "L-034",
+      "key": "spec_precision_gap::a host authorization proof must match the host authorization exclude itself not a shared up string that ssl redirect also contains",
+      "text": "A host-authorization proof must match the host_authorization exclude itself, not a shared /up string that SSL redirect also contains.",
+      "signal": "spec_precision_gap",
+      "scope": "deploy",
+      "status": "candidate",
+      "features": [
+        "production-deploy"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C7 (deploy)"
+      ],
+      "created": "2026-12-19T15:08:58Z",
+      "last_seen": "2026-12-19T15:08:58Z"
+    },
+    {
+      "id": "L-035",
+      "key": "spec_precision_gap::a deploy health proof must assert the workflow fails unless the status is 200 not merely that the digits 200 appear",
+      "text": "A deploy health proof must assert the workflow fails unless the status is 200, not merely that the digits 200 appear.",
+      "signal": "spec_precision_gap",
+      "scope": "deploy",
+      "status": "candidate",
+      "features": [
+        "production-deploy"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C17 (deploy)"
+      ],
+      "created": "2026-12-19T15:08:58Z",
+      "last_seen": "2026-12-19T15:08:58Z"
+    },
+    {
+      "id": "L-036",
+      "key": "spec_precision_gap::an image env proof must assert the assignment the process reads not that the variable name appears somewhere in the dockerfile",
+      "text": "An image ENV proof must assert the assignment the process reads, not that the variable name appears somewhere in the Dockerfile.",
+      "signal": "spec_precision_gap",
+      "scope": "deploy",
+      "status": "candidate",
+      "features": [
+        "production-deploy"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C4 (deploy)"
+      ],
+      "created": "2026-12-19T15:08:58Z",
+      "last_seen": "2026-12-19T15:08:58Z"
+    },
+    {
+      "id": "L-037",
+      "key": "spec_precision_gap::a volume proof must assert the mount mapping onto the path not that the path string appears in the deploy file",
+      "text": "A volume proof must assert the mount mapping onto the path, not that the path string appears in the deploy file.",
+      "signal": "spec_precision_gap",
+      "scope": "deploy",
+      "status": "candidate",
+      "features": [
+        "production-deploy"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C11 (deploy)"
+      ],
+      "created": "2026-12-19T15:08:58Z",
+      "last_seen": "2026-12-19T15:08:58Z"
     }
   ]
 }
