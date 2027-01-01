@@ -61,6 +61,18 @@ class ActionToast
       "Extrato de #{name_of(bank_statement.bank_account.name)} importado#{movement_counts(bank_statement)}."
     end
 
+    def auxiliary_statement_attached(auxiliary_statement)
+      "Extrato auxiliar #{name_of(auxiliary_statement.label)} anexado."
+    end
+
+    def auxiliary_statement_updated(auxiliary_statement)
+      "Extrato auxiliar #{name_of(auxiliary_statement.label)} atualizado."
+    end
+
+    def auxiliary_statement_removed(label)
+      "Extrato auxiliar #{name_of(label)} removido."
+    end
+
     def match_confirmed(payments:, payee:)
       if payments.one?
         "Casamento confirmado: #{money(payments.first.amount_cents)} com #{name_of(payee)}."

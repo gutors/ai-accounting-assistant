@@ -65,6 +65,15 @@ module ApplicationHelper
     "#{count} #{count == 1 ? singular : plural}"
   end
 
+  def auxiliary_statements_summary(slots)
+    expected = slots.count(&:expected?)
+    attached = slots.count(&:attached?)
+    parts = []
+    parts << "#{expected} #{expected == 1 ? "esperado" : "esperados"}" if expected.positive?
+    parts << "#{attached} #{attached == 1 ? "anexado" : "anexados"}" if attached.positive?
+    parts.empty? ? "nenhum ainda" : parts.join(", ")
+  end
+
   def people_book_meta(coordinator_count:, submitter_count:, invite_count:, failed_count:)
     parts = [ "#{coordinator_count + submitter_count} pessoas" ]
     parts << "#{invite_count} convites" if invite_count.positive?

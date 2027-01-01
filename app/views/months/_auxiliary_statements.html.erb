@@ -1,0 +1,134 @@
+<% aux_open = @auxiliary_slots.any? || @auxiliary_statement_open %>
+<details id="month-auxiliary-statements" class="aux-fold"<% if aux_open %> open<% end %>>
+  <summary>
+    <span>Extratos auxiliares</span>
+    <span class="aux-fold-meta">· <%= auxiliary_statements_summary(@auxiliary_slots) %></span>
+  </summary>
+  <div class="aux-fold-body">
+    <p class="mb-3 max-w-[72ch] text-meta text-ink-soft">
+      PDFs complementares incluídos em extratos/ no pacote mensal. Não geram movimentações nem bloqueiam o fechamento.
+    </p>
+
+    <% if @auxiliary_slots.empty? %>
+      <p class="py-2 text-ink-soft">Nenhum extrato auxiliar anexado neste mês.</p>
+    <% else %>
+      <div class="ledger-sheet">
+        <div class="ledger-row ledger-head ledger-aux" aria-hidden="true">
+          <span>Rótulo</span>
+          <span>Conta</span>
+          <span>Situação</span>
+          <span>Arquivo</span>
+          <span></span>
+        </div>
+        <ul>
+          <% @auxiliary_slots.each do |slot| %>
+            <% auxiliary = slot.auxiliary_statement %>
+            <%= tag.li(
+                  class: "ledger-row ledger-aux",
+                  data: {
+                    row: "auxiliary-statement",
+                    status: slot.status,
+                    auxiliary_statement_id: auxiliary&.id
+                  }
+                ) do %>
+              <p class="font-medium"><%= slot.label %></p>
+              <p class="text-meta text-ink-soft"><%= slot.account_name %></p>
+              <div data-cell="status">
+                <% if slot.attached? %>
+                  <p>Anexado</p>
+                <% else %>
+                  <p class="font-medium text-aviso">Esperado</p>
+                <% end %>
+              </div>
+              <div data-cell="file" class="min-w-0">
+                <% if slot.attached? %>
+                  <%= link_to auxiliary.pdf.filename,
+                        url_for(auxiliary.pdf),
+                        class: "block truncate text-caixa underline underline-offset-2",
+                        title: auxiliary.pdf.filename.to_s %>
+                  <p class="truncate text-meta text-ink-soft" title="<%= auxiliary.package_path %>">
+                    <%= auxiliary.package_path %>
+                  </p>
+                <% else %>
+                  <p class="text-meta text-ink-soft">Aguardando PDF (opcional)</p>
+                <% end %>
+              </div>
+              <div class="ledger-row-actions aux-row-actions">
+                <% unless @month.closed? %>
+                  <% if slot.attached? %>
+                    <%= form_with url: "/months/#{@month.year_month}/auxiliary_statements/#{auxiliary.id}",
+                          method: :patch,
+                          multipart: true,
+                          class: "inline-flex",
+                          data: { controller: "auxiliary-upload", auxiliary_upload_target: "form" } do %>
+                      <label class="ledger-action-icon cursor-pointer text-caixa"
+                             aria-label="Substituir PDF de <%= auxiliary.label %>"
+                             title="Substituir PDF">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5 13H2.5v-2.5L11.5 2.5z" />
+                        </svg>
+                        <%= file_field_tag :pdf,
+                              accept: ".pdf,application/pdf",
+                              class: "sr-only",
+                              data: { auxiliary_upload_target: "input", action: "change->auxiliary-upload#submit" } %>
+                      </label>
+                    <% end %>
+                    <%= ledger_delete_icon_button(
+                          "/months/#{@month.year_month}/auxiliary_statements/#{auxiliary.id}",
+                          label: "Remover PDF de #{auxiliary.label}",
+                          confirm: "Remover o extrato auxiliar #{auxiliary.label}?"
+                        ) %>
+                  <% end %>
+                <% end %>
+              </div>
+            <% end %>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% unless @month.closed? %>
+      <details class="mt-3"<% if @auxiliary_add_open %> open<% end %>>
+        <summary class="cursor-pointer font-medium text-caixa underline underline-offset-2">Adicionar extrato auxiliar</summary>
+        <%= form_with scope: :auxiliary_statement,
+              url: "/months/#{@month.year_month}/auxiliary_statements",
+              method: :post,
+              multipart: true,
+              class: "mt-3 grid max-w-3xl gap-4 rounded border border-rule bg-sheet p-4 md:grid-cols-2" do %>
+          <div>
+            <label for="auxiliary_statement_label" class="mb-1 block font-medium">Rótulo</label>
+            <%= text_field_tag "auxiliary_statement[label]",
+                  @auxiliary_form[:label],
+                  id: "auxiliary_statement_label",
+                  maxlength: AuxiliaryStatement::MAX_LABEL_LENGTH,
+                  placeholder: "Ex.: BB Rende Fácil",
+                  autocomplete: "off",
+                  class: "w-full rounded border border-rule bg-sheet px-3 py-2" %>
+          </div>
+          <div>
+            <label for="auxiliary_statement_bank_account_id" class="mb-1 block font-medium">Conta bancária (opcional)</label>
+            <%= select_tag "auxiliary_statement[bank_account_id]",
+                  options_for_select(
+                    [ [ "Geral do mês", "" ] ] + @active_bank_accounts.map { |account| [ account.name, account.id ] },
+                    @auxiliary_form[:bank_account_id]
+                  ),
+                  id: "auxiliary_statement_bank_account_id",
+                  class: "w-full rounded border border-rule bg-sheet px-3 py-2" %>
+          </div>
+          <div class="md:col-span-2">
+            <%= render "shared/file_field",
+                  name: "auxiliary_statement[pdf]",
+                  id: "auxiliary_statement_pdf",
+                  field_label: "Arquivo PDF",
+                  action_label: "Incluir PDF",
+                  accept: ".pdf,application/pdf" %>
+            <p class="mt-1 text-meta text-ink-soft">Apenas PDF (máx. 10 MB). Não gera movimentações.</p>
+          </div>
+          <div class="md:col-span-2">
+            <%= submit_tag "Adicionar extrato auxiliar", class: "ds-btn-primary" %>
+          </div>
+        <% end %>
+      </details>
+    <% end %>
+  </div>
+</details>
