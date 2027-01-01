@@ -1,35 +1,15 @@
 @layer components {
   .aux-fold > summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
     cursor: pointer;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--color-rule);
     font-size: 1.125rem;
     line-height: 1.5rem;
     font-weight: 600;
-    list-style: none;
-  }
-
-  .aux-fold > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .aux-fold > summary::before {
-    content: "▸";
-    display: inline-block;
-    width: 1rem;
-    color: var(--color-caixa);
-    font-size: 0.9375rem;
-  }
-
-  .aux-fold[open] > summary::before {
-    content: "▾";
   }
 
   .aux-fold-meta {
+    margin-left: 0.5rem;
     font-size: 0.8125rem;
     line-height: 1.125rem;
     font-weight: 400;

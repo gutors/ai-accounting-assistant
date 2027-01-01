@@ -52,14 +52,14 @@ class AuxiliaryStatement < ApplicationRecord
     end
   end
 
-  def self.slots_for(month, _active_bank_accounts = [])
+  def self.slots_for(month, active_bank_accounts = [])
     persisted = month.auxiliary_statements
       .includes(:bank_account)
       .with_attached_pdf
       .order(:created_at, :id)
       .to_a
 
-    persisted.map do |statement|
+    attached_slots = persisted.map do |statement|
       Slot.new(
         auxiliary_statement: statement,
         label: statement.label,
@@ -67,6 +67,27 @@ class AuxiliaryStatement < ApplicationRecord
         status: :attached
       )
     end
+
+    return attached_slots if month.closed?
+
+    seen_slugs = persisted.map(&:package_slug).to_set
+    expected_slots = []
+    Array(active_bank_accounts).each do |account|
+      Array(account.expected_auxiliary_statements).each do |expected_label|
+        expected_package_slug = package_slug_for(label: expected_label, bank_account: account)
+        next if expected_package_slug.blank? || seen_slugs.include?(expected_package_slug)
+
+        seen_slugs.add(expected_package_slug)
+        expected_slots << Slot.new(
+          auxiliary_statement: nil,
+          label: expected_label,
+          bank_account: account,
+          status: :expected
+        )
+      end
+    end
+
+    expected_slots + attached_slots
   end
 
   def self.attach(month:, label:, pdf:, bank_account: nil)

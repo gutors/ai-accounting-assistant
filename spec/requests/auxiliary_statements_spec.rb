@@ -332,4 +332,81 @@ RSpec.describe "Auxiliary statements", type: :request do
     expect(writer_files["extratos/extrato-banco-do-brasil-rende-facil.pdf"]).to eq("rende-pdf-bytes")
     expect(writer_files["extratos/extrato-rendimento-poupanca.pdf"]).to eq("poupanca-pdf-bytes")
   end
+
+  it "pre-lists expected auxiliary in aviso with 1-click attach, transitions to Anexado, and reverts on remove" do
+    _account, _organization, month, bank_account = open_with_account(name: "Banco do Brasil")
+    bank_account.apply_from(expected_auxiliary_statements: [ "BB Rende Fácil" ])
+
+    get "/months/2026-05"
+
+    fold = aux_fold(response.body)
+    expect(fold.has_attribute?("open")).to eq(true)
+    expect(fold.at_css("summary").text).to include("1 esperado")
+    expected_rows = rows(response.body, "auxiliary-statement")
+    expect(expected_rows.size).to eq(1)
+    expected_row = expected_rows.first
+    expect(expected_row["data-status"]).to eq("expected")
+    expect(expected_row.text).to include("BB Rende Fácil", "Banco do Brasil", "Esperado")
+    status_node = expected_row.at_css('[data-cell="status"] p')
+    expect(status_node["class"]).to include("text-aviso")
+    expect(status_node["class"]).not_to include("text-margem")
+    expect(expected_row["class"]).not_to include("is-block")
+
+    quick_form = expected_row.at_css('form[action="/months/2026-05/auxiliary_statements"]')
+    expect(quick_form).to be_present
+    expect(quick_form.at_css('input[name="label"]')["value"]).to eq("BB Rende Fácil")
+    expect(quick_form.at_css('input[name="bank_account_id"]')["value"]).to eq(bank_account.id.to_s)
+    expect(quick_form.at_css('input[type="file"][name="pdf"]')).to be_present
+
+    post "/months/2026-05/auxiliary_statements", params: {
+      label: "BB Rende Fácil",
+      bank_account_id: bank_account.id,
+      pdf: statement_pdf
+    }
+    expect(response).to have_http_status(:found)
+
+    get "/months/2026-05"
+    attached_rows = rows(response.body, "auxiliary-statement")
+    expect(attached_rows.size).to eq(1)
+    expect(attached_rows.first["data-status"]).to eq("attached")
+    expect(attached_rows.first.text).to include("BB Rende Fácil", "Anexado")
+    expect(attached_rows.first.text).not_to include("Esperado")
+
+    aux = month.auxiliary_statements.find_by!(label: "BB Rende Fácil")
+    delete "/months/2026-05/auxiliary_statements/#{aux.id}"
+    expect(response).to have_http_status(:found)
+
+    get "/months/2026-05"
+    reverted_rows = rows(response.body, "auxiliary-statement")
+    expect(reverted_rows.size).to eq(1)
+    expect(reverted_rows.first["data-status"]).to eq("expected")
+    expect(reverted_rows.first.text).to include("BB Rende Fácil", "Esperado")
+  end
+
+  it "unattached expected auxiliary never blocks close and is omitted on closed month view" do
+    _account, organization, month, bank_account = open_with_account(name: "Banco do Brasil")
+    ready_to_close!(organization)
+    bank_account.apply_from(expected_auxiliary_statements: [ "BB Rende Fácil", "Fundo Reserva" ])
+    statement = BankStatement.create!(month: month, bank_account: bank_account)
+    attach_statement_files(statement)
+    attached = AuxiliaryStatement.attach(
+      month: month,
+      label: "Fundo Reserva",
+      bank_account: bank_account,
+      pdf: statement_pdf
+    )
+
+    post "/months/2026-05/close"
+
+    expect(response).to have_http_status(:found)
+    expect(month.reload).to be_closed
+
+    get "/months/2026-05"
+    listed = rows(response.body, "auxiliary-statement")
+    expect(listed.size).to eq(1)
+    expect(listed.first["data-auxiliary-statement-id"]).to eq(attached.id.to_s)
+    expect(listed.first.text).to include("Fundo Reserva", "Anexado")
+    expect(aux_fold(response.body).text).not_to include("BB Rende Fácil")
+    expect(aux_fold(response.body).text).not_to include("Esperado")
+  end
 end

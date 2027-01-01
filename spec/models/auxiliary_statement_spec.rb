@@ -273,4 +273,54 @@ RSpec.describe AuxiliaryStatement, type: :model do
       expect(sheet_text(workbook)).not_to include("BB Rende Fácil")
     end
   end
+
+  describe ".slots_for" do
+    it "merges expected labels from active accounts with attached statements on open months without duplicates" do
+      month = open_month
+      active = BankAccount.create_for(
+        organization: organization,
+        name: "Banco do Brasil",
+        compe: "001",
+        expected_auxiliary_statements: [ "BB Rende Fácil", "Fundo Reserva" ]
+      )
+      inactive = BankAccount.create_for(
+        organization: organization,
+        name: "Conta Inativa",
+        compe: "290",
+        expected_auxiliary_statements: [ "Extrato Antigo" ]
+      )
+      inactive.apply_from(active: false)
+
+      attached = described_class.attach(
+        month: month,
+        label: "BB Rende Fácil",
+        bank_account: active,
+        pdf: statement_pdf
+      )
+
+      slots = described_class.slots_for(month, organization.bank_accounts.where(active: true).order(:name))
+
+      expect(slots.map { |slot| [ slot.label, slot.status ] }).to eq([
+        [ "Fundo Reserva", :expected ],
+        [ "BB Rende Fácil", :attached ]
+      ])
+      expect(slots.last.auxiliary_statement).to eq(attached)
+    end
+
+    it "omits unattached expected slots on a closed month" do
+      month = open_month
+      active = BankAccount.create_for(
+        organization: organization,
+        name: "Banco do Brasil",
+        compe: "001",
+        expected_auxiliary_statements: [ "BB Rende Fácil", "Fundo Reserva" ]
+      )
+      described_class.attach(month: month, label: "Fundo Reserva", bank_account: active, pdf: statement_pdf)
+      month.update!(closed: true)
+
+      slots = described_class.slots_for(month, [ active ])
+
+      expect(slots.map { |slot| [ slot.label, slot.status ] }).to eq([ [ "Fundo Reserva", :attached ] ])
+    end
+  end
 end

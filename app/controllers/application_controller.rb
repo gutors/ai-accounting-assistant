@@ -310,10 +310,13 @@ class ApplicationController < ActionController::Base
   end
 
   def assign_bank_account_form_from_params
+    raw_expected = params[:expected_auxiliary_statements]
+    expected_text = raw_expected.is_a?(Array) ? raw_expected.join("\n") : raw_expected.to_s
     @bank_account_form = {
       name: params[:name].to_s,
       compe: params[:compe],
-      coordinates: params[:coordinates].to_s
+      coordinates: params[:coordinates].to_s,
+      expected_auxiliary_statements: expected_text
     }
   end
 
@@ -322,7 +325,8 @@ class ApplicationController < ActionController::Base
     @bank_account_form ||= {
       name: editing&.name.to_s,
       compe: editing&.bank&.compe,
-      coordinates: editing&.coordinates.to_s
+      coordinates: editing&.coordinates.to_s,
+      expected_auxiliary_statements: Array(editing&.expected_auxiliary_statements).join("\n")
     }
   end
 

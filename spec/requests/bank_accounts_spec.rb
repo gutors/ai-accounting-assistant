@@ -298,4 +298,46 @@ RSpec.describe "Bank accounts", type: :request do
 
     expect(response).to have_http_status(:not_found)
   end
+
+  it "POST and PATCH persist normalized expected_auxiliary_statements, display them on /setup, and prefill edit textarea" do
+    account, organization = plant_coordinator
+    sign_in_as(account, organization: organization)
+
+    post "/bank_accounts", params: {
+      name: "Conta Principal",
+      compe: "001",
+      coordinates: "ag 1234",
+      expected_auxiliary_statements: "  BB Rende Fácil \n\nFundo Reserva\nbb rende fácil"
+    }
+
+    expect(response).to have_http_status(:found)
+    expect(response).to redirect_to("/setup?item=banks")
+    bank_account = organization.bank_accounts.last
+    expect(bank_account.expected_auxiliary_statements).to eq([ "BB Rende Fácil", "Fundo Reserva" ])
+
+    get "/setup?item=banks"
+    listed = row(response.body, "bank-account", bank_account_id: bank_account.id)
+    expect(listed.text).to include("Auxiliares esperados: BB Rende Fácil, Fundo Reserva")
+
+    get "/setup?edit=bank_account&bank_account_id=#{bank_account.id}"
+    textarea = page_doc(response.body).at_css('textarea#expected_auxiliary_statements')
+    expect(textarea).to be_present
+    expect(textarea.text.sub(/\A\n/, "")).to eq("BB Rende Fácil\nFundo Reserva")
+
+    patch "/bank_accounts/#{bank_account.id}", params: {
+      name: "Conta Principal",
+      compe: "001",
+      expected_auxiliary_statements: "A" * 101
+    }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(bank_account.reload.expected_auxiliary_statements).to eq([ "BB Rende Fácil", "Fundo Reserva" ])
+
+    patch "/bank_accounts/#{bank_account.id}", params: {
+      name: "Conta Principal",
+      compe: "001",
+      expected_auxiliary_statements: ""
+    }
+    expect(response).to have_http_status(:found)
+    expect(bank_account.reload.expected_auxiliary_statements).to eq([])
+  end
 end

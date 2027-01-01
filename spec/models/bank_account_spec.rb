@@ -90,6 +90,55 @@ RSpec.describe BankAccount, type: :model do
     expect(account).to be_active
   end
 
+  describe "expected_auxiliary_statements" do
+    it "splits newlines, trims, drops blanks, and deduplicates case-insensitively preserving order" do
+      account = BankAccount.create_for(
+        organization: organization,
+        name: "Conta Principal",
+        compe: "001",
+        expected_auxiliary_statements: "  BB Rende Fácil \r\n\nFundo Reserva\nbb rende fácil"
+      )
+
+      expect(account).to be_persisted
+      expect(account.reload.expected_auxiliary_statements).to eq([ "BB Rende Fácil", "Fundo Reserva" ])
+    end
+
+    it "persists empty array for blank input and preserves existing list when deactivating" do
+      account = BankAccount.create_for(
+        organization: organization,
+        name: "Conta Principal",
+        compe: "001",
+        expected_auxiliary_statements: "   \n\n  "
+      )
+
+      expect(account).to be_persisted
+      expect(account.expected_auxiliary_statements).to eq([])
+
+      expect(account.apply_from(expected_auxiliary_statements: [ "BB Rende Fácil" ])).to be(true)
+      expect(account.apply_from(active: false)).to be(true)
+      expect(account.reload.expected_auxiliary_statements).to eq([ "BB Rende Fácil" ])
+    end
+
+    it "rejects labels over 100 chars and accepts exact 100 chars" do
+      too_long = BankAccount.create_for(
+        organization: organization,
+        name: "Conta Longa",
+        compe: "001",
+        expected_auxiliary_statements: "A" * 101
+      )
+      expect(too_long).not_to be_persisted
+      expect(too_long.errors[:expected_auxiliary_statements]).to be_present
+
+      at_limit = BankAccount.create_for(
+        organization: organization,
+        name: "Conta Limite",
+        compe: "001",
+        expected_auxiliary_statements: "A" * 100
+      )
+      expect(at_limit).to be_persisted
+    end
+  end
+
   describe "concurrent creates persist exactly one BankAccount" do
     self.use_transactional_tests = false
 
