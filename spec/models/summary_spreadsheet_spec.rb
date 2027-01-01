@@ -94,6 +94,23 @@ RSpec.describe SummarySpreadsheet, type: :model do
     expect(text).not_to include("Rende Facil")
   end
 
+  it "recebimentos section omits leftover COMPE 001 Rende Facil inflow and excludes it from Receita total range" do
+    plant_inflow(statement, 61000, history: "BB Rende Fácil — Rende Facil")
+    plant_inflow(statement, 6300, history: "Pix - Recebido — 04/05 17:51 DIEGO OLIVEIRA VIEIRA")
+    parsed = book
+    text = sheet_text(parsed)
+    values = sheet_cell_values(parsed)
+    recebimentos_header = values.index { |row| row.first == "Data" && row.include?("Detalhe") }
+    receita_total_row = values.index { |row| row.first == "Receita total" }
+
+    expect(text).to include("Pix - Recebido — 04/05 17:51 DIEGO OLIVEIRA VIEIRA")
+    expect(text).not_to include("Rende Fácil")
+    expect(text).not_to include("Rende Facil")
+    expect(receita_total_row - recebimentos_header - 1).to eq(1)
+    first_data_row = recebimentos_header + 2
+    expect(formula_beside_label(parsed, "Receita total")).to eq("SUM(B#{first_data_row}:B#{first_data_row})")
+  end
+
   it "1N Arquivos is two notas names separated by semicolon space" do
     payment = plant_payment(statement, 22000)
     padaria = plant_recibo(organization, account, payee: "Padaria Central", amount: "100,00", date: "2026-05-11")

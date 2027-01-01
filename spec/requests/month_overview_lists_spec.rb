@@ -36,6 +36,18 @@ RSpec.describe "Month overview lists", type: :request do
     expect(response.body).to include("Pix enviado — Padaria Central")
   end
 
+  it "GET month omits leftover COMPE 001 Rende Facil inflow from Recebimentos" do
+    _account, _organization, _month, statement = signed_confirmed
+    plant_inflow(statement, 61000, history: "BB Rende Fácil — Rende Facil")
+    plant_inflow(statement, 6300, history: "Pix - Recebido — 04/05 17:51 DIEGO OLIVEIRA VIEIRA")
+
+    get "/months/2026-05"
+
+    inflow_histories = rows(response.body, "inflow").map { |row| row.at_css("p.font-medium")&.text }
+    expect(inflow_histories).to include("Pix - Recebido — 04/05 17:51 DIEGO OLIVEIRA VIEIRA")
+    expect(inflow_histories).not_to include("BB Rende Fácil — Rende Facil")
+  end
+
   it "POST close with leftover catalog debit does not return Ha documento faltante" do
     _account, organization, month, statement = signed_confirmed
     ready_to_close!(organization)
