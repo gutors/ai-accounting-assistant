@@ -15,7 +15,7 @@ RSpec.describe Inflow, type: :model do
 
   it "without_catalog omits COMPE 001 Rende Facil inflows and keeps ordinary and other bank inflows" do
     month = month_and_statement[0]
-    bb_redemption = plant_inflow(statement, 61000, history: "BB Rende Fácil — Rende Facil")
+    bb_redemption = plant_inflow(statement, 61000, history: "BB Rende Fácil")
     bb_unaccented = plant_inflow(statement, 9893, history: "RENDE FACIL")
     bb_ordinary = plant_inflow(statement, 6300, history: "Pix - Recebido — 04/05 17:51 DIEGO OLIVEIRA VIEIRA")
     santander = BankAccount.create_for(organization: organization, name: "Santander", compe: "033")

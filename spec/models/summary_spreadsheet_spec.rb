@@ -108,6 +108,7 @@ RSpec.describe SummarySpreadsheet, type: :model do
     expect(text).not_to include("Rende Facil")
     expect(receita_total_row - recebimentos_header - 1).to eq(1)
     first_data_row = recebimentos_header + 2
+    expect(values[recebimentos_header + 1]).to include(63)
     expect(formula_beside_label(parsed, "Receita total")).to eq("SUM(B#{first_data_row}:B#{first_data_row})")
   end
 

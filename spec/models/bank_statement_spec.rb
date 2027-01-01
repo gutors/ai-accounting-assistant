@@ -36,8 +36,8 @@ RSpec.describe BankStatement, type: :model do
 
     expect(statement.inflows.count).to eq(13)
     expect(statement.payments.count).to eq(8)
-    expect(statement.inflows.where("history LIKE ?", "%Rende%")).to be_empty
-    expect(statement.payments.where("history LIKE ?", "%Rende%")).to be_empty
+    expect(statement.inflows.where("history ILIKE ?", "%rende%")).to be_empty
+    expect(statement.payments.where("history ILIKE ?", "%rende%")).to be_empty
   end
 
   it "BB fixture tarifa is Payment 15500 cents on 2026-05-11" do
@@ -113,8 +113,8 @@ RSpec.describe BankStatement, type: :model do
 
     expect(statement.inflows.count).to eq(13)
     expect(statement.payments.count).to eq(8)
-    expect(statement.inflows.where("history LIKE ?", "%Rende%")).to be_empty
-    expect(statement.payments.where("history LIKE ?", "%Rende%")).to be_empty
+    expect(statement.inflows.where("history ILIKE ?", "%rende%")).to be_empty
+    expect(statement.payments.where("history ILIKE ?", "%rende%")).to be_empty
   end
 
   it "PagSeguro May 2026 fixture yields 64 Inflows and 7 Payments" do
@@ -433,8 +433,8 @@ RSpec.describe BankStatement, type: :model do
     expect(statement.inflows.first.history).to eq("Pix - Recebido — entrada")
     expect(statement.payments.count).to eq(1)
     expect(statement.payments.first.history).to eq("Pix - Enviado — saida")
-    expect(statement.inflows.where("history LIKE ?", "%Rende%")).to be_empty
-    expect(statement.payments.where("history LIKE ?", "%Rende%")).to be_empty
+    expect(statement.inflows.where("history ILIKE ?", "%rende%")).to be_empty
+    expect(statement.payments.where("history ILIKE ?", "%rende%")).to be_empty
   end
 
   it "persist_import on COMPE 033 inserts Rende Facil credit as Inflow" do

@@ -2,6 +2,8 @@
 
 **Approved**: 2027-01-01 - user: "Aprovo tudo"
 **Settled mid-build:** none
+**Review:** sent at c2818c0
+**Fix pass:** done - tightened specs for N1-N5 (debit match?/movement?, credit? on 001 ordinary/yield credits, accent-only credit strings, remaining row value 63, case-insensitive ILIKE)
 
 ## Problem
 
