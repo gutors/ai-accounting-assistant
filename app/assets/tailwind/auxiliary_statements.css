@@ -24,6 +24,10 @@
     font-size: 0.9375rem;
   }
 
+  .aux-wrap {
+    overflow-wrap: anywhere;
+  }
+
   .aux-row-actions {
     justify-content: flex-end;
   }

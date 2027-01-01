@@ -330,7 +330,25 @@ RSpec.describe "Bank accounts", type: :request do
       expected_auxiliary_statements: "A" * 101
     }
     expect(response).to have_http_status(:unprocessable_content)
+    expect(error_notice_text(response.body)).to eq(BankAccount::EXPECTED_AUXILIARY_TOO_LONG)
     expect(bank_account.reload.expected_auxiliary_statements).to eq([ "BB Rende Fácil", "Fundo Reserva" ])
+
+    patch "/bank_accounts/#{bank_account.id}", params: {
+      name: "Conta Principal",
+      compe: "001",
+      expected_auxiliary_statements: [ "  Aplicação A  ", "aplicação a", "Aplicação B" ]
+    }
+    expect(response).to have_http_status(:found)
+    expect(bank_account.reload.expected_auxiliary_statements).to eq([ "Aplicação A", "Aplicação B" ])
+
+    post "/bank_accounts", params: {
+      name: "Conta Array",
+      compe: "290",
+      expected_auxiliary_statements: [ "Extrato Cartão", "  Extrato Cartão " ]
+    }
+    expect(response).to have_http_status(:found)
+    expect(organization.bank_accounts.find_by!(name: "Conta Array").expected_auxiliary_statements)
+      .to eq([ "Extrato Cartão" ])
 
     patch "/bank_accounts/#{bank_account.id}", params: {
       name: "Conta Principal",

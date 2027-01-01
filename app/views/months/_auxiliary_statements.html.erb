@@ -31,7 +31,7 @@
                     auxiliary_statement_id: auxiliary&.id
                   }
                 ) do %>
-              <p class="font-medium"><%= slot.label %></p>
+              <p class="font-medium aux-wrap"><%= slot.label %></p>
               <p class="text-meta text-ink-soft"><%= slot.account_name %></p>
               <div data-cell="status">
                 <% if slot.attached? %>
@@ -68,6 +68,7 @@
                           <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5 13H2.5v-2.5L11.5 2.5z" />
                         </svg>
                         <%= file_field_tag :pdf,
+                              id: nil,
                               accept: ".pdf,application/pdf",
                               class: "sr-only",
                               data: { auxiliary_upload_target: "input", action: "change->auxiliary-upload#submit" } %>
@@ -84,8 +85,8 @@
                           multipart: true,
                           class: "inline-flex",
                           data: { controller: "auxiliary-upload", auxiliary_upload_target: "form" } do %>
-                      <%= hidden_field_tag :label, slot.label %>
-                      <%= hidden_field_tag :bank_account_id, slot.bank_account.id %>
+                      <%= hidden_field_tag :label, slot.label, id: nil %>
+                      <%= hidden_field_tag :bank_account_id, slot.bank_account.id, id: nil %>
                       <label class="ledger-action-icon cursor-pointer text-caixa"
                              aria-label="Anexar PDF de <%= slot.label %>"
                              title="Anexar PDF">
@@ -93,6 +94,7 @@
                           <path d="M8 3.5v9M3.5 8h9" />
                         </svg>
                         <%= file_field_tag :pdf,
+                              id: nil,
                               accept: ".pdf,application/pdf",
                               class: "sr-only",
                               data: { auxiliary_upload_target: "input", action: "change->auxiliary-upload#submit" } %>

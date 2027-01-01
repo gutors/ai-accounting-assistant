@@ -71,13 +71,20 @@ class AuxiliaryStatement < ApplicationRecord
     return attached_slots if month.closed?
 
     seen_slugs = persisted.map(&:package_slug).to_set
+    seen_account_slugs = persisted.filter_map do |statement|
+      [ statement.bank_account_id, statement.slug ] if statement.bank_account_id
+    end.to_set
     expected_slots = []
     Array(active_bank_accounts).each do |account|
       Array(account.expected_auxiliary_statements).each do |expected_label|
+        expected_slug = slug_for(expected_label)
         expected_package_slug = package_slug_for(label: expected_label, bank_account: account)
-        next if expected_package_slug.blank? || seen_slugs.include?(expected_package_slug)
+        next if expected_package_slug.blank?
+        next if seen_slugs.include?(expected_package_slug)
+        next if seen_account_slugs.include?([ account.id, expected_slug ])
 
         seen_slugs.add(expected_package_slug)
+        seen_account_slugs.add([ account.id, expected_slug ])
         expected_slots << Slot.new(
           auxiliary_statement: nil,
           label: expected_label,

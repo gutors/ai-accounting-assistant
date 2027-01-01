@@ -137,6 +137,18 @@ RSpec.describe BankAccount, type: :model do
       )
       expect(at_limit).to be_persisted
     end
+
+    it "rejects unslugifiable expected labels such as punctuation only" do
+      invalid = BankAccount.create_for(
+        organization: organization,
+        name: "Conta Pontuacao",
+        compe: "001",
+        expected_auxiliary_statements: "---"
+      )
+
+      expect(invalid).not_to be_persisted
+      expect(invalid.errors[:expected_auxiliary_statements]).to include(BankAccount::EXPECTED_AUXILIARY_INVALID)
+    end
   end
 
   describe "concurrent creates persist exactly one BankAccount" do

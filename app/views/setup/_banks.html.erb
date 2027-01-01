@@ -19,7 +19,7 @@
             <p class="text-meta text-ink-soft"><%= bank_account.coordinates %></p>
             <p class="text-meta text-ink-soft">extrato-<%= bank_account.slug %></p>
             <% if bank_account.expected_auxiliary_statements.any? %>
-              <p class="text-meta text-ink-soft">
+              <p class="text-meta text-ink-soft aux-wrap">
                 Auxiliares esperados: <%= bank_account.expected_auxiliary_statements.join(", ") %>
               </p>
             <% end %>

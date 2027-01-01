@@ -2,6 +2,8 @@
 
 **Approved**: 2027-01-01 - user: "aprovo"
 **Settled mid-build:** none
+**Review:** sent at 024bc0f
+**Fix pass:** done - fixed account-rename slot dedup (#1), duplicate DOM ids (#2), long-label mobile wrapping (#3), and secondary specs (#5); kept #4 preview format per C2
 
 ## Problem
 

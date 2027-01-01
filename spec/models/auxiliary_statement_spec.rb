@@ -322,5 +322,27 @@ RSpec.describe AuxiliaryStatement, type: :model do
 
       expect(slots.map { |slot| [ slot.label, slot.status ] }).to eq([ [ "Fundo Reserva", :attached ] ])
     end
+
+    it "does not duplicate an attached expected slot after its bank account is renamed" do
+      month = open_month
+      account = BankAccount.create_for(
+        organization: organization,
+        name: "Banco do Brasil",
+        compe: "001",
+        expected_auxiliary_statements: [ "BB Rende Fácil" ]
+      )
+      attached = described_class.attach(
+        month: month,
+        label: "BB Rende Fácil",
+        bank_account: account,
+        pdf: statement_pdf
+      )
+      expect(account.apply_from(name: "Conta Corrente BB")).to be(true)
+
+      slots = described_class.slots_for(month, [ account.reload ])
+
+      expect(slots.map { |slot| [ slot.label, slot.status ] }).to eq([ [ "BB Rende Fácil", :attached ] ])
+      expect(slots.first.auxiliary_statement).to eq(attached)
+    end
   end
 end

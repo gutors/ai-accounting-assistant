@@ -409,4 +409,43 @@ RSpec.describe "Auxiliary statements", type: :request do
     expect(aux_fold(response.body).text).not_to include("BB Rende Fácil")
     expect(aux_fold(response.body).text).not_to include("Esperado")
   end
+
+  it "PATCH supports clearing bank_account_id to Geral do mês, rejects foreign bank_account_id with 404, and rejects duplicate package_slug with 422" do
+    _account, _organization, month, bank_account = open_with_account(name: "Banco do Brasil")
+    other_org = create_organization!(name: "Outra ONG")
+    foreign_account = BankAccount.create_for(organization: other_org, name: "Conta Alheia", compe: "001")
+
+    first = AuxiliaryStatement.attach(
+      month: month,
+      label: "BB Rende Fácil",
+      bank_account: bank_account,
+      pdf: pdf_upload(name: "first.pdf", bytes: "first-bytes")
+    )
+    second = AuxiliaryStatement.attach(
+      month: month,
+      label: "Rendimento Poupança",
+      bank_account: nil,
+      pdf: pdf_upload(name: "second.pdf", bytes: "second-bytes")
+    )
+
+    patch "/months/2026-05/auxiliary_statements/#{first.id}", params: { bank_account_id: foreign_account.id }
+    expect(response).to have_http_status(:not_found)
+    expect(first.reload.bank_account_id).to eq(bank_account.id)
+
+    patch "/months/2026-05/auxiliary_statements/#{first.id}", params: {
+      label: "Rendimento Poupança",
+      bank_account_id: ""
+    }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(error_notice_text(response.body)).to eq(AuxiliaryStatement::DUPLICATE_SLUG)
+    expect(first.reload.bank_account_id).to eq(bank_account.id)
+    expect(first.label).to eq("BB Rende Fácil")
+    expect(first.pdf.download).to eq("first-bytes")
+
+    patch "/months/2026-05/auxiliary_statements/#{first.id}", params: { bank_account_id: "" }
+    expect(response).to have_http_status(:found)
+    expect(first.reload.bank_account_id).to be_nil
+    expect(first.package_slug).to eq("bb-rende-facil")
+    expect(second.reload.label).to eq("Rendimento Poupança")
+  end
 end
