@@ -296,4 +296,40 @@ RSpec.describe "Auxiliary statements", type: :request do
     expect(organization.months.find_by(year_month: "2026-05")).to be_nil
     expect(AuxiliaryStatement.exists?(aux.id)).to be(false)
   end
+
+  it "POST close and POST restore send attached auxiliary PDFs to the Drive writer and preserve them on the closed month" do
+    _account, organization, month, bank_account = open_with_account(name: "Banco do Brasil")
+    ready_to_close!(organization)
+    statement = BankStatement.create!(month: month, bank_account: bank_account)
+    attach_statement_files(statement)
+
+    linked = AuxiliaryStatement.attach(
+      month: month,
+      label: "Rende Fácil",
+      bank_account: bank_account,
+      pdf: pdf_upload(name: "rende.pdf", bytes: "rende-pdf-bytes")
+    )
+    general = AuxiliaryStatement.attach(
+      month: month,
+      label: "Rendimento Poupança",
+      bank_account: nil,
+      pdf: pdf_upload(name: "poupanca.pdf", bytes: "poupanca-pdf-bytes")
+    )
+
+    post "/months/2026-05/close"
+
+    expect(response).to have_http_status(:found)
+    expect(month.reload).to be_closed
+    expect(month.auxiliary_statements.pluck(:id)).to match_array([ linked.id, general.id ])
+    expect(writer_files["extratos/extrato-banco-do-brasil-rende-facil.pdf"]).to eq("rende-pdf-bytes")
+    expect(writer_files["extratos/extrato-rendimento-poupanca.pdf"]).to eq("poupanca-pdf-bytes")
+
+    calls_before_restore = writer.calls.size
+    post "/months/2026-05/restore"
+
+    expect(response).to have_http_status(:found)
+    expect(writer.calls.size).to eq(calls_before_restore + 1)
+    expect(writer_files["extratos/extrato-banco-do-brasil-rende-facil.pdf"]).to eq("rende-pdf-bytes")
+    expect(writer_files["extratos/extrato-rendimento-poupanca.pdf"]).to eq("poupanca-pdf-bytes")
+  end
 end

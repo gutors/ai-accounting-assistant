@@ -84,4 +84,54 @@ RSpec.describe MonthPackage, type: :model do
     expect(package_files.keys).to include("notas/recibo-2026-05-11-mercado-silva-#{mercado.id}.jpg")
     expect(package_files.keys).to include("notas-sem-casamento/recibo-2026-05-11-padaria-central-#{padaria.id}.jpg")
   end
+
+  it "includes linked and unlinked auxiliary PDFs under extratos/ with exact bytes" do
+    bb = BankAccount.create_for(organization: organization, name: "Banco do Brasil", compe: "001")
+    linked = AuxiliaryStatement.attach(
+      month: month,
+      label: "Rende Fácil",
+      bank_account: bb,
+      pdf: upload_path("rende-facil.pdf", "rende-facil-bytes", "application/pdf")
+    )
+    unlinked = AuxiliaryStatement.attach(
+      month: month,
+      label: "Rendimento Poupança",
+      bank_account: nil,
+      pdf: upload_path("poupanca.pdf", "poupanca-bytes", "application/pdf")
+    )
+
+    files = package_files
+    expect(linked).to be_persisted
+    expect(unlinked).to be_persisted
+    expect(files["extratos/extrato-banco-do-brasil-rende-facil.pdf"]).to eq("rende-facil-bytes")
+    expect(files["extratos/extrato-rendimento-poupanca.pdf"]).to eq("poupanca-bytes")
+  end
+
+  it "deduplicates bank account slug prefix on auxiliary statement package path" do
+    bb = BankAccount.create_for(organization: organization, name: "Banco do Brasil", compe: "001")
+    AuxiliaryStatement.attach(
+      month: month,
+      label: "Banco do Brasil Rende Fácil",
+      bank_account: bb,
+      pdf: upload_path("bb-rende.pdf", "bb-rende-bytes", "application/pdf")
+    )
+
+    files = package_files
+    expect(files["extratos/extrato-banco-do-brasil-rende-facil.pdf"]).to eq("bb-rende-bytes")
+    expect(files.keys).not_to include("extratos/extrato-banco-do-brasil-banco-do-brasil-rende-facil.pdf")
+  end
+
+  it "disambiguates unlinked auxiliary colliding with a main BankStatement slug without overwriting" do
+    attach_statement_files(statement, spreadsheet: "extrato.xlsx")
+    colliding = AuxiliaryStatement.attach(
+      month: month,
+      label: "Conta Principal",
+      bank_account: nil,
+      pdf: upload_path("aux-colliding.pdf", "aux-bytes", "application/pdf")
+    )
+
+    files = package_files
+    expect(files["extratos/extrato-conta-principal.pdf"]).to eq("pdf-bytes")
+    expect(files["extratos/extrato-conta-principal-aux-#{colliding.id}.pdf"]).to eq("aux-bytes")
+  end
 end
