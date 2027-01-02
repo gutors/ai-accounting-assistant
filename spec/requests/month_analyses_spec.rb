@@ -205,4 +205,28 @@ RSpec.describe "Month analyses HTTP and 3-block review", type: :request do
     expect(html.css('[data-row="document"]').map { |row| row["data-document-id"] })
       .to contain_exactly(fiscal_doc.id.to_s, pix_doc.id.to_s)
   end
+
+  it "enforces auth, closed/matched guards, invalid status, and backslash redirect guard on PATCH triage" do
+    pix_doc = plant_doc(payee: "Pix Test", amount: "50,00", triage_status: "pix_proof")
+
+    patch "/supporting_documents/#{pix_doc.id}/triage", params: { triage_status: "document" }
+    expect(response).to redirect_to("/login")
+
+    other_submitter, = plant_submitter(email: "sub2@exemplo.org", organization: organization)
+    sign_in_as(other_submitter, organization: organization)
+    patch "/supporting_documents/#{pix_doc.id}/triage", params: { triage_status: "document" }
+    expect(response).to have_http_status(:not_found)
+
+    signed_in
+    patch "/supporting_documents/#{pix_doc.id}/triage", params: { triage_status: "invalid" }
+    expect(response).to have_http_status(:unprocessable_content)
+
+    patch "/supporting_documents/#{pix_doc.id}/triage", params: { triage_status: "document", return_to: "/\\evil.example" }
+    expect(response).to redirect_to("/supporting_documents")
+
+    month.update!(closed: true)
+    MonthAnalysis.create!(month: month, status: "queued")
+    get "/months/2026-08/analysis"
+    expect(response.body).not_to include('data-controller="analysis-poll"')
+  end
 end

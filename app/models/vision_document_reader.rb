@@ -213,7 +213,9 @@ module VisionDocumentReader
       payee = sanitize_payee(payload["payee"])
       chave = sanitize_chave(payload["chave"])
 
-      if kind.nil? && amount_cents.nil? && document_on.nil? && payee.nil? && chave.nil?
+      pix_proof = payload["pix_proof"] == true
+
+      if kind.nil? && amount_cents.nil? && document_on.nil? && payee.nil? && chave.nil? && !pix_proof
         return Miss.new
       end
 
@@ -223,7 +225,7 @@ module VisionDocumentReader
         document_on: document_on,
         payee: payee,
         chave: chave,
-        pix_proof: payload["pix_proof"] == true
+        pix_proof: pix_proof
       )
     end
 

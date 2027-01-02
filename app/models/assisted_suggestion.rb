@@ -46,12 +46,11 @@ class AssistedSuggestion < ApplicationRecord
       strong_exceptions = ExceptionSuggestion.assign(@organization, match_proposals: strong_matches)
 
       residual_payments = residual_missing_payments(strong_matches, strong_exceptions)
-      if residual_payments.empty?
+      residual_docs = residual_unmatched_documents(strong_matches)
+      if residual_payments.empty? && residual_docs.empty?
         @month.assisted_suggestions.delete_all
         return RefreshOutcome.new(status: :nothing_pending, match_count: 0, exception_count: 0)
       end
-
-      residual_docs = residual_unmatched_documents(strong_matches)
       active_extras = @organization.extra_exception_kinds.where(active: true).order(:id).to_a
       payload = build_payload(residual_payments, residual_docs, active_extras)
 

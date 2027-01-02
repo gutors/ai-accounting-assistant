@@ -251,5 +251,20 @@ RSpec.describe VisionDocumentReader, type: :model do
           .to be_a(VisionDocumentReader::Miss)
       end
     end
+
+    it "parses pix_proof true even when other fields are nil and defaults non-booleans to false" do
+      stub_http(success_response(pix_proof: true))
+      stub_env("AI_VISION_API_KEY" => "sk-test-secret") do
+        result = VisionDocumentReader::HttpClient.new.read(bytes: jpeg_bytes, filename: "pix.jpg")
+        expect(result).to be_a(VisionDocumentReader::Result)
+        expect(result.pix_proof).to be(true)
+      end
+
+      stub_http(success_response(kind: "recibo", amount_cents: 500, pix_proof: "true"))
+      stub_env("AI_VISION_API_KEY" => "sk-test-secret") do
+        result = VisionDocumentReader::HttpClient.new.read(bytes: jpeg_bytes, filename: "rec.jpg")
+        expect(result.pix_proof).to be(false)
+      end
+    end
   end
 end

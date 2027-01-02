@@ -7,7 +7,7 @@
       <% @blocks.pix_proof_documents.each do |document| %>
         <li class="flex flex-wrap items-start justify-between gap-4 p-4" data-pix-triage-id="<%= document.id %>">
           <div class="min-w-0 flex-1 space-y-1">
-            <p class="font-medium break-words"><%= document.payee %> · <span class="tabular-nums"><%= format_reais(document.amount_cents) %></span></p>
+            <p class="font-medium break-words"><%= document.payee %> · <span class="tabular-nums whitespace-nowrap"><%= format_reais(document.amount_cents) %></span></p>
             <p class="text-meta text-ink-soft"><%= l(document.document_on) %> · <%= document.recibo? ? "Recibo" : "Nota fiscal" %></p>
             <% if document.context_caption.present? %>
               <p class="text-meta text-ink-soft break-words">Legenda: <%= document.context_caption %></p>

@@ -42,7 +42,10 @@ class MonthAnalysis < ApplicationRecord
     return unless analysis
 
     month = analysis.month
-    return if month.closed?
+    if month.closed?
+      analysis.update!(status: "failed", error_message: Month::CLOSED, finished_at: Time.current)
+      return analysis
+    end
 
     analysis.update!(status: "running", started_at: Time.current, error_message: nil)
     outcome = AssistedSuggestion.refresh_for(month)
@@ -94,6 +97,9 @@ class MonthAnalysis < ApplicationRecord
     transaction do
       ready.each do |item|
         if item.item_kind == "match"
+          next unless item.payments.all? { |payment| payment.reload.missing_document? }
+          next unless item.documents.all? { |doc| doc.reload.match_id.nil? }
+
           match = Match.confirm(
             month: month,
             payments: item.payments,

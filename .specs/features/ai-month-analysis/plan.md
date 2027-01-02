@@ -2,8 +2,8 @@
 
 **Approved**: 2027-01-02 - user: "Aprovo"
 **Settled mid-build:** none
-**Review:** pending
-**Fix pass:** pending
+**Review:** sent at 60f368d
+**Fix pass:** done - prevented confirm_ready_for overwriting concurrent exceptions, stopped polling on closed months (and transitioned queued analysis to failed), allowed Pix triage when only residual docs remain, preserved pix_proof-only VisionDocumentReader results, blocked backslash return_to redirects, added whitespace-nowrap on amounts, and added regression/guard specs
 
 ## Problem
 

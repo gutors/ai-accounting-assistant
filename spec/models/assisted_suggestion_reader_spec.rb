@@ -177,4 +177,26 @@ RSpec.describe AssistedSuggestionReader, type: :model do
     expect(logs).to include("assisted_suggestion_reader http_status=500")
     expect(logs).to include("assisted_suggestion_reader error=Net::ReadTimeout")
   end
+
+  it "sanitizes confidence and pix_proof_document_ids strictly" do
+    stub_http(
+      success_response({
+        matches: [
+          { payment_ids: [ 1 ], supporting_document_ids: [ 2 ], reason: "Alta", confidence: "high" },
+          { payment_ids: [ 3 ], supporting_document_ids: [ 4 ], reason: "Inválida", confidence: "medium" }
+        ],
+        exceptions: [
+          { payment_id: 5, exception_kind: "bank_fee", extra_exception_kind_id: nil, reason: "Tarifa", confidence: "high" }
+        ],
+        pix_proof_document_ids: [ 10, 20 ]
+      })
+    )
+
+    stub_env("AI_API_KEY" => "sk-test") do
+      result = AssistedSuggestionReader::HttpClient.new.suggest({ month: "2026-08" })
+      expect(result.matches.map(&:confidence)).to eq([ "high", "attention" ])
+      expect(result.exceptions.first.confidence).to eq("high")
+      expect(result.pix_proof_document_ids).to eq([ 10, 20 ])
+    end
+  end
 end

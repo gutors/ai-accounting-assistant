@@ -212,4 +212,44 @@ RSpec.describe MonthAnalysis, type: :model do
     expect(blocks.ready_items.flat_map { |i| i.payments.map(&:id) }).to eq([ p_det.id ])
     expect(blocks.missing_items.map { |i| i.payment.id }).to eq([ p_missing.id ])
   end
+
+  it "does not overwrite a concurrently marked exception in confirm_ready_for and marks closed queued analyses failed" do
+    p_ready = plant_payment(statement, 15000, history: "Pix Padaria")
+    d_ready = plant_doc(payee: "Padaria", amount: "150,00")
+
+    allow(MonthAnalysis::ReviewBlocks).to receive(:new).and_wrap_original do |orig, *args|
+      blocks_obj = orig.call(*args)
+      allow(blocks_obj).to receive(:call).and_wrap_original do |call_orig|
+        res = call_orig.call
+        p_ready.mark_document_exception("bank_fee")
+        res
+      end
+      blocks_obj
+    end
+
+    result = described_class.confirm_ready_for(month)
+    expect(result[:matches]).to eq(0)
+    expect(p_ready.reload.bank_fee?).to be(true)
+    expect(d_ready.reload.match_id).to be_nil
+
+    month.update!(closed: true)
+    analysis = described_class.create!(month: month, status: "queued")
+    described_class.perform_for(analysis.id)
+    expect(analysis.reload.status).to eq("failed")
+    expect(analysis.error_message).to eq(Month::CLOSED)
+  end
+
+  it "flags extra Pix proofs even when all payments are deterministically matched" do
+    plant_payment(statement, 15000, history: "Pix Padaria")
+    plant_doc(payee: "Padaria", amount: "150,00")
+    extra_pix = plant_doc(payee: "Comprovante Extra", amount: "40,00")
+
+    AssistedSuggestionReader.current.respond(matches: [], exceptions: [], pix_proof_document_ids: [ extra_pix.id ])
+    analysis = described_class.enqueue_for(month)
+    described_class.perform_for(analysis.id)
+
+    expect(analysis.reload.status).to eq("completed")
+    expect(analysis.pix_flagged_count).to eq(1)
+    expect(extra_pix.reload.pix_proof?).to be(true)
+  end
 end

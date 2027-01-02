@@ -19,7 +19,7 @@
     <%= render "shared/notice", message: @analysis_error %>
   <% end %>
 
-  <% if @analysis&.in_progress? %>
+  <% if !@month.closed? && @analysis&.in_progress? %>
     <div role="status" aria-live="polite" class="rounded border border-rule bg-sheet p-5" data-controller="analysis-poll" data-analysis-poll-interval-ms-value="2000">
       <p class="font-semibold">Analisando pagamentos e documentos em segundo plano…</p>
       <p class="mt-1 text-meta text-ink-soft">Esta página atualiza automaticamente assim que a análise terminar. Nenhum casamento ou exceção é confirmado sem sua revisão.</p>

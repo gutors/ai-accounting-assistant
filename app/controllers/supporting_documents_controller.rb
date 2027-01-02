@@ -165,7 +165,7 @@ class SupportingDocumentsController < ApplicationController
 
   def safe_return_path
     candidate = params[:return_to].to_s
-    return candidate if candidate.start_with?("/") && !candidate.start_with?("//")
+    return candidate if candidate.start_with?("/") && !candidate.start_with?("//", "/\\")
 
     "/supporting_documents"
   end
