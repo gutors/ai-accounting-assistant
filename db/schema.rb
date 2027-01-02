@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_16_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -60,6 +60,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "assisted_suggestions", force: :cascade do |t|
+    t.bigint "month_id", null: false
+    t.string "suggestion_type", null: false
+    t.bigint "payment_ids", default: [], null: false, array: true
+    t.bigint "supporting_document_ids", default: [], null: false, array: true
+    t.string "exception_kind"
+    t.bigint "extra_exception_kind_id"
+    t.string "reason", null: false
+    t.text "draft_observation"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["extra_exception_kind_id"], name: "index_assisted_suggestions_on_extra_exception_kind_id"
+    t.index ["month_id"], name: "index_assisted_suggestions_on_month_id"
   end
 
   create_table "auxiliary_statements", force: :cascade do |t|
@@ -243,6 +258,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
   add_foreign_key "accesses", "organizations"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "assisted_suggestions", "extra_exception_kinds", on_delete: :nullify
+  add_foreign_key "assisted_suggestions", "months"
   add_foreign_key "auxiliary_statements", "bank_accounts"
   add_foreign_key "auxiliary_statements", "months"
   add_foreign_key "bank_accounts", "banks"
