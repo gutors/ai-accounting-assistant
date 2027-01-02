@@ -106,11 +106,13 @@ export default class extends Controller {
     this.beginSend(sent)
     this.submit("/supporting_documents/batch", data, true).then((response) => {
       if (!response.ok) return
+      const previousCount = this.items.length
       const sentIds = new Set(sent)
       this.items = this.items.filter((item) => {
         if (sentIds.has(item.id)) this.revokePreview(item)
         return !sentIds.has(item.id)
       })
+      this.reconcileBatchCaptionOnShrink(previousCount)
       this.retainSelectionAfterRemovals(sentIds)
       this.render()
     }).finally(() => this.endSend(sent))
@@ -131,8 +133,10 @@ export default class extends Controller {
   removeSelected() {
     const item = this.selectedItem()
     if (!item) return
+    const previousCount = this.items.length
     this.items = this.items.filter((row) => row.id !== item.id)
     this.revokePreview(item)
+    this.reconcileBatchCaptionOnShrink(previousCount)
     this.selected = this.items[0] ? this.items[0].id : null
     this.render()
   }
@@ -141,9 +145,22 @@ export default class extends Controller {
     this.items.forEach((item) => this.revokePreview(item))
     this.items = []
     this.selected = null
+    this.resetBatchCaption()
+    this.render()
+  }
+
+  resetBatchCaption() {
     this.batchCaption = ""
     if (this.hasBatchCaptionTarget) this.batchCaptionTarget.value = ""
-    this.render()
+  }
+
+  reconcileBatchCaptionOnShrink(previousCount) {
+    if (previousCount < 2 || this.items.length >= 2) return
+    const caption = this.batchCaption.trim()
+    if (this.items.length === 1 && caption && !this.items[0].contextCaption.trim()) {
+      this.items[0].contextCaption = caption
+    }
+    this.resetBatchCaption()
   }
 
   enqueue(file) {
@@ -250,8 +267,10 @@ export default class extends Controller {
     this.appendDocument(data, item)
     return this.submit("/supporting_documents/batch", data, false).then((response) => {
       if (!response.ok) return
+      const previousCount = this.items.length
       this.items = this.items.filter((row) => row.id !== item.id)
       this.revokePreview(item)
+      this.reconcileBatchCaptionOnShrink(previousCount)
       this.retainSelectionAfterRemovals(new Set([ item.id ]))
       this.render()
     })
@@ -279,8 +298,7 @@ export default class extends Controller {
     this.editorTarget.hidden = empty
     this.headingTarget.textContent = this.items.length === 1 ? "Incluir documento" : "Incluir documentos"
     if (empty) {
-      this.batchCaption = ""
-      if (this.hasBatchCaptionTarget) this.batchCaptionTarget.value = ""
+      this.resetBatchCaption()
       if (this.hasBatchCaptionWrapTarget) this.batchCaptionWrapTarget.hidden = true
       this.ruleTarget.hidden = true
       this.waveTarget.hidden = true

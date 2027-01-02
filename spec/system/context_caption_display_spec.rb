@@ -152,4 +152,57 @@ RSpec.describe "Context caption display and responsive layout", type: :system do
     page.current_window.resize_to(390, 844)
     expect_no_horizontal_overflow
   end
+
+  it "renders open coordinator batch and submitter single upload forms with zero overflow at 1280x900 and 390x844 (Criterion 14)" do
+    coord, organization = plant_coordinator
+    submitter, _ = plant_submitter(organization: organization)
+    long_caption = "LegendaAberta_" + ("Y" * 486)
+
+    xml_one = Rails.root.join("tmp", "overflow-nfe-1.xml")
+    xml_two = Rails.root.join("tmp", "overflow-nfe-2.xml")
+    FileUtils.mkdir_p(xml_one.dirname)
+    File.binwrite(
+      xml_one,
+      authorized_nfe_xml(
+        vnf: "155.00",
+        emit: "Padaria Central",
+        dhemi: "2026-05-11T10:00:00-03:00",
+        chave: "43260511222333000181550010000000011123456791"
+      )
+    )
+    File.binwrite(
+      xml_two,
+      authorized_nfe_xml(
+        vnf: "89.40",
+        emit: "Farmácia São José",
+        dhemi: "2026-05-12T10:00:00-03:00",
+        chave: "43260511222333000181550010000000011123456792"
+      )
+    )
+
+    sign_in_through_google(coord)
+    page.current_window.resize_to(1280, 900)
+    visit "/supporting_documents"
+    attach_file "file", [ xml_one, xml_two ], make_visible: true
+    expect(page).to have_css("[data-lote-status]", text: "Pronto", count: 2)
+    fill_in "Legenda do lote (opcional)", with: long_caption
+    fill_in "Legenda de contexto (opcional)", with: long_caption
+    expect_unique_dom_ids
+    expect_no_horizontal_overflow
+
+    page.current_window.resize_to(390, 844)
+    expect_no_horizontal_overflow
+
+    sign_in_through_google(submitter)
+    page.current_window.resize_to(1280, 900)
+    visit "/supporting_documents"
+    attach_file "file", xml_one, make_visible: true
+    expect(page).to have_field("Legenda de contexto (opcional)")
+    fill_in "Legenda de contexto (opcional)", with: long_caption
+    expect_unique_dom_ids
+    expect_no_horizontal_overflow
+
+    page.current_window.resize_to(390, 844)
+    expect_no_horizontal_overflow
+  end
 end

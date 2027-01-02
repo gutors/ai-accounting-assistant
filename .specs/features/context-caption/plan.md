@@ -2,6 +2,8 @@
 
 **Approved**: 2027-01-01 - user: "Aprovo"
 **Settled mid-build:** none
+**Review:** sent at fc4fa86
+**Fix pass:** done - promoted batch_caption on 2->1 shrink and cleared stale batch state (#1), expanded open-editor overflow and PATCH boundary specs (#2)
 
 ## Problem
 

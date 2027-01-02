@@ -147,6 +147,35 @@
     padding-left: 12px;
   }
 
+  @media (max-width: 767px) {
+    .lote-head {
+      display: none;
+    }
+
+    .lote-row {
+      grid-template-columns: 1fr;
+    }
+
+    .lote-row > * {
+      padding-right: 0;
+      padding-left: 0;
+      border-right: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .lote-row > * + * {
+      padding-top: 0;
+    }
+
+    .lote-row.is-error > *:first-child {
+      padding-left: 12px;
+    }
+
+    .lote-row .text-right {
+      text-align: left;
+    }
+  }
+
   /* The section heading's own rule becomes the measure while a wave is in flight: one
      tick per document. Filled means it has a result, hollow means it is being read now,
      pale means it is still queued. */

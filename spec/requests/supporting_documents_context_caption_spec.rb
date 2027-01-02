@@ -233,6 +233,76 @@ RSpec.describe "Supporting documents context caption", type: :request do
       expect(doc.reload.observation).to eq("Nota do coordenador")
       expect(doc.context_caption).to eq("Sinal pagamento César 27/08")
     end
+
+    it "allows coordinator to update web context_caption on an open-month document" do
+      account, organization = signed_coordinator
+      month, _statement = plant_month(organization)
+      doc = plant_doc(organization, account, payee: "Padaria Central", amount: "155,00", context_caption: "Antes")
+      doc.update!(month: month)
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "  Atualizada em mês aberto  " }
+
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to("/supporting_documents")
+      expect(doc.reload.context_caption).to eq("Atualizada em mês aberto")
+    end
+
+    it "returns 422 when PATCH context_caption exceeds 500 characters" do
+      account, organization = signed_coordinator
+      doc = plant_doc(organization, account, payee: "Padaria Central", amount: "155,00", context_caption: "Original")
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "z" * 501 }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Legenda de contexto pode ter no máximo 500 caracteres")
+      expect(doc.reload.context_caption).to eq("Original")
+    end
+
+    it "clears context_caption to nil when PATCH submits blank caption on a web document" do
+      account, organization = signed_coordinator
+      doc = plant_doc(organization, account, payee: "Padaria Central", amount: "155,00", context_caption: "Apagar")
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "   " }
+
+      expect(response).to have_http_status(:found)
+      expect(doc.reload.context_caption).to be_nil
+    end
+
+    it "returns 422 HAS_MONTH when owning submitter PATCHes context_caption on a document in a month" do
+      submitter, organization = signed_submitter
+      month, _statement = plant_month(organization)
+      doc = plant_doc(organization, submitter, payee: "Padaria Central", amount: "155,00", context_caption: "Original")
+      doc.update!(month: month)
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Alteracao bloqueada" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(SupportingDocument::HAS_MONTH)
+      expect(doc.reload.context_caption).to eq("Original")
+    end
+
+    it "returns 404 when a coordinator from another organization PATCHes context_caption" do
+      owner_coord, owner_org = plant_coordinator(email: "owner-org@example.com")
+      doc = plant_doc(owner_org, owner_coord, payee: "Padaria Central", amount: "155,00", context_caption: "Original")
+      other_coord, other_org = plant_coordinator(email: "other-org@example.com", organization_name: "Outra ONG")
+      sign_in_as(other_coord, organization: other_org)
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Cross org" }
+
+      expect(response).to have_http_status(:not_found)
+      expect(doc.reload.context_caption).to eq("Original")
+    end
+
+    it "redirects unauthenticated PATCH /supporting_documents/:id to /login" do
+      account, organization = plant_coordinator
+      doc = plant_doc(organization, account, payee: "Padaria Central", amount: "155,00", context_caption: "Original")
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Anonimo" }
+
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to("/login")
+      expect(doc.reload.context_caption).to eq("Original")
+    end
   end
 
   describe "POST /supporting_documents/batch (Criterion 8)" do
