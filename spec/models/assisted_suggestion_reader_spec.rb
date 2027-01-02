@@ -55,8 +55,14 @@ RSpec.describe AssistedSuggestionReader, type: :model do
     end
   end
 
-  it "reuses AI_VISION_API_KEY and AI_VISION_BASE_URL when AI_API_KEY/AI_BASE_URL are unset" do
-    get_req = stub_http(
+  it "reuses AI_VISION_API_KEY and AI_VISION_BASE_URL when AI_API_KEY/AI_BASE_URL are unset and clamps timeout to 60" do
+    http = instance_double(Net::HTTP)
+    allow(http).to receive(:use_ssl=)
+    expect(http).to receive(:open_timeout=).with(60)
+    expect(http).to receive(:read_timeout=).with(60)
+    captured = nil
+    allow(http).to receive(:request) do |req|
+      captured = req
       success_response({
         matches: [
           {
@@ -64,6 +70,11 @@ RSpec.describe AssistedSuggestionReader, type: :model do
             supporting_document_ids: [ 20, 21 ],
             reason: "Reembolso cobre dois cupons da legenda",
             draft_observation: "Sinal pago por fora"
+          },
+          {
+            payment_ids: [ 12, "bad" ],
+            supporting_document_ids: [ 22 ],
+            reason: "Corrompido"
           }
         ],
         exceptions: [
@@ -75,7 +86,8 @@ RSpec.describe AssistedSuggestionReader, type: :model do
           }
         ]
       })
-    )
+    end
+    allow(Net::HTTP).to receive(:new).and_return(http)
 
     stub_env(
       "AI_API_KEY" => nil,
@@ -88,18 +100,18 @@ RSpec.describe AssistedSuggestionReader, type: :model do
       result = AssistedSuggestionReader::HttpClient.new.suggest({ month: "2026-08" })
 
       expect(result).to be_a(AssistedSuggestionReader::Result)
-      expect(result.matches.size).to eq(1)
+      expect(result.matches.size).to eq(2)
       expect(result.matches.first.payment_ids).to eq([ 10 ])
       expect(result.matches.first.supporting_document_ids).to eq([ 20, 21 ])
       expect(result.matches.first.draft_observation).to eq("Sinal pago por fora")
+      expect(result.matches.second.payment_ids).to eq([])
       expect(result.exceptions.size).to eq(1)
       expect(result.exceptions.first.exception_kind).to eq("bank_fee")
     end
 
-    req = get_req.call
-    expect(req.path).to eq("/v1/chat/completions")
-    expect(req["Authorization"]).to eq("Bearer sk-vision-fallback")
-    expect(JSON.parse(req.body)["model"]).to eq("custom-suggest")
+    expect(captured.path).to eq("/v1/chat/completions")
+    expect(captured["Authorization"]).to eq("Bearer sk-vision-fallback")
+    expect(JSON.parse(captured.body)["model"]).to eq("custom-suggest")
   end
 
   it "prefers AI_API_KEY and AI_BASE_URL over AI_VISION_* and clamps timeout to 1..60" do
@@ -133,9 +145,11 @@ RSpec.describe AssistedSuggestionReader, type: :model do
     allow(Rails.logger).to receive(:info) { |msg| logs << msg }
     payload = { payments: [ { id: 1, history: "Pix Secreto ONG 12345" } ] }
 
-    stub_env("AI_API_KEY" => "sk-super-secret", "AI_BASE_URL" => "localhost:1234/v1") do
-      expect(AssistedSuggestionReader::HttpClient.new.suggest(payload))
-        .to be_a(AssistedSuggestionReader::Unavailable)
+    [ "localhost:1234/v1", "ftp://example.com/v1", "https://" ].each do |bad_url|
+      stub_env("AI_API_KEY" => "sk-super-secret", "AI_BASE_URL" => bad_url) do
+        expect(AssistedSuggestionReader::HttpClient.new.suggest(payload))
+          .to be_a(AssistedSuggestionReader::Unavailable)
+      end
     end
 
     [ error_response(429), error_response(500), Net::ReadTimeout.new("timeout") ].each do |outcome|
@@ -146,7 +160,7 @@ RSpec.describe AssistedSuggestionReader, type: :model do
       end
     end
 
-    [ "[1,2,3]", '{"choices":"oops"}', "{broken" ].each do |bad_body|
+    [ "[1,2,3]", '{"choices":"oops"}', '{"choices":[{"message":{"content":"[1,2]"}}]}', "{broken" ].each do |bad_body|
       resp = Net::HTTPOK.new("1.1", "200", "OK")
       allow(resp).to receive(:body).and_return(bad_body)
       stub_http(resp)

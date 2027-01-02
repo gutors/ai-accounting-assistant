@@ -1,6 +1,7 @@
-.match-pending { margin-top: 16px; }
-.match-pending ~ .month-account-filter { margin-top: 20px; }
+.match-pending-row { margin-top: 16px; }
+.match-pending-row ~ .month-account-filter, .match-pending ~ .month-account-filter { margin-top: 20px; }
 .match-pending--missing, .match-error { color: var(--color-margem); border-left: 3px solid var(--color-margem); padding-left: 12px; }
+.match-suggestion-note { padding: 8px 16px; border-bottom: 1px solid var(--color-rule); }
 .match-error { margin-top: 12px; }
 .match-workspace { display: grid; border: 1px solid var(--color-rule); border-radius: 4px 4px 0 0; background: var(--color-sheet); }
 @media (min-width: 768px) {
@@ -48,7 +49,7 @@
 .match-actions .org-switch { width: 100%; height: 100%; }
 .match-exception-button { height: 100%; }
 @media (max-width: 767px) {
-  .match-pending ~ .month-account-filter select { width: 100%; }
+  .match-pending-row ~ .month-account-filter select, .match-pending ~ .month-account-filter select { width: 100%; }
   .match-action, .match-exception-button { padding: 8px 10px; font-size: 0.9375rem; line-height: 1.25; }
   .match-action { white-space: normal; padding-inline: 30px; }
   .match-actions .org-list { left: auto; right: 0; max-width: calc(100vw - 40px); }

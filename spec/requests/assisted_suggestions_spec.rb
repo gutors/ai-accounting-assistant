@@ -43,9 +43,31 @@ RSpec.describe "Assisted suggestions HTTP and workspace UI", type: :request do
 
     signed_in
     month.update!(closed: true)
-    post "/months/2026-08/assisted_suggestions"
+    post "/months/2026-08/assisted_suggestions", params: { screen: "matches" }
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.body).to include(Month::CLOSED)
+    expect(response.body).to include("Casar pagamentos")
+  end
+
+  it "handles unavailable and zero-result refreshes and hides Buscar sugestões when closed (criterion 7-8)" do
+    signed_in
+    plant_payment(statement, 20000, history: "Pix Teste")
+
+    AssistedSuggestionReader.current.unavailable!
+    post "/months/2026-08/assisted_suggestions"
+    expect(response).to redirect_to("/months/2026-08/matches")
+    follow_redirect!
+    expect(response.body).to include("indisponíveis no momento")
+
+    AssistedSuggestionReader.current.respond(matches: [], exceptions: [])
+    post "/months/2026-08/assisted_suggestions"
+    expect(response).to redirect_to("/months/2026-08/matches")
+    follow_redirect!
+    expect(response.body).to include("Nenhuma sugestão adicional encontrada.")
+
+    month.update!(closed: true)
+    get "/months/2026-08/matches"
+    expect(response.body).not_to include("Buscar sugestões")
   end
 
   it "redirects 302 preserving bank_account_id and shows toast on POST (criterion 7)" do
@@ -68,7 +90,7 @@ RSpec.describe "Assisted suggestions HTTP and workspace UI", type: :request do
     post "/months/2026-08/assisted_suggestions", params: { bank_account_id: bank_account_id }
     expect(response).to redirect_to("/months/2026-08/matches?bank_account_id=#{bank_account_id}")
     follow_redirect!
-    expect(response.body).to include("1 sugestão de casamento e 0 de exceção atualizadas.")
+    expect(response.body).to include("1 sugestão de casamento atualizada.")
   end
 
   it "shows Buscar sugestões without IA jargon and never calls reader on GET (criterion 8)" do

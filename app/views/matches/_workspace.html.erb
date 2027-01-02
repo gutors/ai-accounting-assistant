@@ -13,9 +13,9 @@
   <div class="match-workspace">
     <section class="match-sheet">
       <h2 class="match-heading">Pagamentos em análise</h2>
-      <% if proposal&.reason.present? %><p class="mb-3 text-meta text-ink-soft" data-suggestion-reason>Motivo: <%= proposal.reason %></p><% end %>
+      <% if proposal&.reason.present? %><p class="match-suggestion-note text-meta text-ink-soft" data-suggestion-reason>Motivo: <%= proposal.reason %></p><% end %>
       <% if exception_suggestion %>
-        <div class="mb-3 flex flex-wrap items-center gap-3 text-meta text-ink-soft" data-exception-suggestion>
+        <div class="match-suggestion-note flex flex-wrap items-center gap-3 text-meta text-ink-soft" data-exception-suggestion>
           <span>Sugestão de exceção: <strong class="font-medium text-ink"><%= exception_suggestion.label %></strong><% if exception_suggestion.reason.present? %> — <%= exception_suggestion.reason %><% end %></span>
           <button type="button" class="text-caixa underline underline-offset-2" data-action="month-match#applySuggestedException" data-kind="<%= exception_suggestion.kind %>" data-extra-id="<%= exception_suggestion.extra_exception_kind_id %>">Preencher exceção</button>
         </div>

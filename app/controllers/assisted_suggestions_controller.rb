@@ -41,12 +41,18 @@ class AssistedSuggestionsController < ApplicationController
       "Nenhum pagamento pendente adicional para sugerir."
     else
       total = outcome.match_count + outcome.exception_count
-      if total.zero?
-        "Nenhuma sugestão adicional encontrada."
+      return "Nenhuma sugestão adicional encontrada." if total.zero?
+
+      match_word = outcome.match_count == 1 ? "sugestão de casamento" : "sugestões de casamento"
+      if outcome.exception_count.zero?
+        verb = outcome.match_count == 1 ? "atualizada" : "atualizadas"
+        "#{outcome.match_count} #{match_word} #{verb}."
+      elsif outcome.match_count.zero?
+        exc_word = outcome.exception_count == 1 ? "sugestão de exceção" : "sugestões de exceção"
+        verb = outcome.exception_count == 1 ? "atualizada" : "atualizadas"
+        "#{outcome.exception_count} #{exc_word} #{verb}."
       else
-        match_word = outcome.match_count == 1 ? "sugestão de casamento" : "sugestões de casamento"
-        exc_word = outcome.exception_count == 1 ? "de exceção" : "de exceção"
-        "#{outcome.match_count} #{match_word} e #{outcome.exception_count} #{exc_word} atualizadas."
+        "#{outcome.match_count} #{match_word} e #{outcome.exception_count} de exceção atualizadas."
       end
     end
   end

@@ -2,8 +2,8 @@
 
 **Approved**: 2027-01-02 - user: "Aprovo"
 **Settled mid-build:** none
-**Review:** pending
-**Fix pass:** pending
+**Review:** sent at d4c46f9
+**Fix pass:** done - fixed .match-pending-row CSS/alignment regression, added .match-suggestion-note padding, cleaned toast_message_for ternary/copy, added hidden screen=matches on closed-month 422, rejected corrupted ID arrays in strict_int_array, and closed key test-mutation gaps
 
 ## Problem
 

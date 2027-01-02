@@ -26,12 +26,17 @@ RSpec.describe AssistedSuggestion, type: :model do
   it "runs deterministic engine first and excludes strong matches and accountant_fee from residual pool (criterion 1)" do
     organization.update!(accountant_presentation_name: "Ana", accountant_pix_key: "ana@contabil.org")
     strong_pay = plant_payment(statement, 15000, history: "Pix Padaria Central")
-    plant_doc(payee: "Padaria Central", amount: "150,00")
+    strong_doc = plant_doc(payee: "Padaria Central", amount: "150,00")
+
+    f2_a = plant_payment(statement, 3100, history: "Pix Parcela 1")
+    f2_b = plant_payment(statement, 4200, history: "Pix Parcela 2")
+    f2_doc = plant_doc(payee: "Fornecedor 2em1", amount: "73,00")
 
     det_exc_pay = plant_payment(statement, 61000, history: "Pix ana@contabil.org")
 
     weak_pay = plant_payment(statement, 20000, history: "Pix Marketplace")
     weak_doc = plant_doc(payee: "Loja Real Ltda", amount: "150,00", context_caption: "Sinal pago por fora")
+    greater_pay = plant_payment(statement, 11000, history: "Pix Menor")
 
     outcome = described_class.refresh_for(month)
 
@@ -39,11 +44,12 @@ RSpec.describe AssistedSuggestion, type: :model do
     expect(AssistedSuggestionReader.current.call_count).to eq(1)
     payload = AssistedSuggestionReader.current.calls.first
     payment_ids = payload[:payments].map { |p| p[:id] }
+    doc_ids = payload[:documents].map { |d| d[:id] }
     doc_payload = payload[:documents].find { |d| d[:id] == weak_doc.id }
 
-    expect(payment_ids).not_to include(strong_pay.id)
-    expect(payment_ids).not_to include(det_exc_pay.id)
-    expect(payment_ids).to include(weak_pay.id)
+    expect(payment_ids).not_to include(strong_pay.id, f2_a.id, f2_b.id, det_exc_pay.id)
+    expect(doc_ids).not_to include(strong_doc.id, f2_doc.id)
+    expect(payment_ids).to include(weak_pay.id, greater_pay.id)
     expect(doc_payload[:context_caption]).to eq("Sinal pago por fora")
   end
 
@@ -90,6 +96,12 @@ RSpec.describe AssistedSuggestion, type: :model do
           draft_observation: nil
         ),
         AssistedSuggestionReader::MatchProposal.new(
+          payment_ids: [ p_blank.id ],
+          supporting_document_ids: [ d1.id ],
+          reason: "Documento duplicado deve ser descartado",
+          draft_observation: nil
+        ),
+        AssistedSuggestionReader::MatchProposal.new(
           payment_ids: [ p_mn_a.id, p_mn_b.id ],
           supporting_document_ids: [ d_mn_a.id, d_mn_b.id ],
           reason: "Forma M:N inválida",
@@ -122,20 +134,21 @@ RSpec.describe AssistedSuggestion, type: :model do
     p_less = plant_payment(statement, 20000, history: "Pix Cesar")
     d_less = plant_doc(payee: "Fornecedor", amount: "150,00")
     p_eq = plant_payment(statement, 15500, history: "Pix Loja")
-    d_eq = plant_doc(payee: "Loja Fantasia", amount: "160,00")
+    d_eq_a = plant_doc(payee: "Loja A", amount: "100,00")
+    d_eq_b = plant_doc(payee: "Loja B", amount: "55,00")
 
     AssistedSuggestionReader.current.respond(
       matches: [
         AssistedSuggestionReader::MatchProposal.new(
           payment_ids: [ p_less.id ],
           supporting_document_ids: [ d_less.id ],
-          reason: "Diferença de R$ 50,00",
-          draft_observation: "  Sinal pago por fora  "
+          reason: "R" * 300,
+          draft_observation: "Sinal pago por fora " + ("x" * 2050)
         ),
         AssistedSuggestionReader::MatchProposal.new(
           payment_ids: [ p_eq.id ],
-          supporting_document_ids: [ d_eq.id ],
-          reason: "Mesmo valor",
+          supporting_document_ids: [ d_eq_a.id, d_eq_b.id ],
+          reason: "Soma exata 1:N",
           draft_observation: "Desnecessário"
         )
       ]
@@ -143,7 +156,8 @@ RSpec.describe AssistedSuggestion, type: :model do
 
     described_class.refresh_for(month)
     rows = month.assisted_suggestions.order(:id)
-    expect(rows.first.draft_observation).to eq("Sinal pago por fora")
+    expect(rows.first.reason.length).to eq(240)
+    expect(rows.first.draft_observation.length).to eq(2000)
     expect(rows.second.draft_observation).to be_nil
   end
 
@@ -250,6 +264,7 @@ RSpec.describe AssistedSuggestion, type: :model do
     AssistedSuggestionReader.current.unavailable!
     outcome = described_class.refresh_for(month)
     expect(outcome.status).to eq(:unavailable)
+    expect(month.assisted_suggestions.count).to eq(1)
   end
 
   it "ignores stale assisted suggestions on read when payments, documents, or offers change (criterion 6)" do

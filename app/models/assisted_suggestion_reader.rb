@@ -204,8 +204,9 @@ module AssistedSuggestionReader
 
     def strict_int_array(value)
       return [] unless value.is_a?(Array)
+      return [] unless value.all? { |item| strict_positive_int(item) }
 
-      value.filter_map { |item| strict_positive_int(item) }.uniq
+      value.uniq
     end
 
     def strict_positive_int(value)
