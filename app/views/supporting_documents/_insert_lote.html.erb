@@ -36,11 +36,11 @@
       <div class="grid max-w-[28rem] content-start gap-2" data-document-lote-target="book">
         <div>
           <label for="kind" class="mb-0.5 block font-medium">Tipo</label>
-          <%= text_field_tag :kind, nil, id: "kind", readonly: true, autocomplete: "off", class: "w-full rounded border border-rule bg-sheet px-3 py-2", data: { document_lote_target: "kind" } %>
+          <%= select_tag :kind, options_for_select([ [ "Nota fiscal", "nota_fiscal" ], [ "Recibo", "recibo" ] ], "recibo"), id: "kind", class: "w-full rounded border border-rule bg-sheet px-3 py-2", data: { document_lote_target: "kind", action: "change->document-lote#kindChanged" } %>
         </div>
         <div hidden data-document-lote-target="chaveWrap">
           <label for="chave" class="mb-0.5 block font-medium">Chave de acesso (opcional)</label>
-          <%= text_field_tag :chave, nil, id: "chave", disabled: true, autocomplete: "off", class: "w-full rounded border border-rule bg-sheet px-3 py-2 font-mono text-meta", data: { document_lote_target: "chave" } %>
+          <%= text_field_tag :chave, nil, id: "chave", disabled: true, autocomplete: "off", class: "w-full rounded border border-rule bg-sheet px-3 py-2 font-mono text-meta", data: { document_lote_target: "chave", action: "input->document-lote#typed" } %>
         </div>
         <div class="grid grid-cols-1 gap-2 md:grid-cols-2" data-document-lote-target="pair">
           <div>

@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { formatDate, escapeHtml, showNotice, showToast } from "controllers/document_lote_helpers"
 
 const MAX = 30
 const IDENTIFY_WAVE = 4
@@ -59,6 +60,16 @@ export default class extends Controller {
     this.batchCaption = this.batchCaptionTarget.value
   }
 
+  kindChanged() {
+    const item = this.selectedItem()
+    if (!item || item.locked || this.sending.has(item.id) || item.status === "error" || item.status === "identifying") return
+    item.kind = this.kindTarget.value
+    item.kindLabel = item.kind === "recibo" ? "Recibo" : "Nota fiscal"
+    if (item.kind === "recibo") item.chave = ""
+    this.paintChave(item)
+    this.renderSheet()
+  }
+
   typed() {
     const item = this.selectedItem()
     if (!item || this.sending.has(item.id) || item.status === "error" || item.status === "identifying") return
@@ -68,6 +79,7 @@ export default class extends Controller {
       item.amount = this.amountTarget.value
       item.date = this.dateTarget.value
       item.payee = this.payeeTarget.value
+      if (item.kind === "nota_fiscal") item.chave = this.chaveTarget.value
       item.status = this.ready(item) ? "pronto" : "digitar"
     }
     this.renderSheet()
@@ -408,10 +420,9 @@ export default class extends Controller {
     const item = this.selectedItem()
     if (!item) return
     const kindCode = item.kind || (item.arquivo === "XML" ? "nota_fiscal" : "recibo")
-    this.kindTarget.value = item.kindLabel || (kindCode === "recibo" ? "Recibo" : "Nota fiscal")
-    this.chaveTarget.value = item.chave || ""
-    this.chaveTarget.disabled = true
-    this.chaveWrapTarget.hidden = kindCode !== "nota_fiscal"
+    this.kindTarget.value = kindCode
+    this.kindTarget.disabled = item.locked
+    this.paintChave(item)
     this.amountTarget.value = item.amount
     this.dateTarget.value = item.date
     this.payeeTarget.value = item.payee
@@ -433,6 +444,13 @@ export default class extends Controller {
     this.clearTarget.hidden = this.loteSheet()
     this.identifyingTarget.hidden = !this.readingSelected(item)
     this.paintProof(item)
+  }
+
+  paintChave(item) {
+    const kindCode = item.kind || (item.arquivo === "XML" ? "nota_fiscal" : "recibo")
+    this.chaveTarget.value = item.chave || ""
+    this.chaveTarget.disabled = item.locked || kindCode !== "nota_fiscal"
+    this.chaveWrapTarget.hidden = kindCode !== "nota_fiscal"
   }
 
   readingSelected(item) {
@@ -516,9 +534,7 @@ export default class extends Controller {
   }
 
   formatDate(iso) {
-    const [year, month, day] = iso.split("-")
-    if (!day) return iso
-    return `${day}/${month}/${year}`
+    return formatDate(iso)
   }
 
   formData() {
@@ -536,35 +552,18 @@ export default class extends Controller {
     data.append("documents[][payee]", item.payee)
     if (item.contextCaption) data.append("documents[][context_caption]", item.contextCaption)
     if (item.observation) data.append("documents[][observation]", item.observation)
-    if (item.chave) data.append("documents[][chave]", item.chave)
+    if (item.kind === "nota_fiscal" && item.chave) data.append("documents[][chave]", item.chave)
   }
 
   notice(message) {
-    const node = document.querySelector("[data-notice=error]")
-    if (!node) return
-    node.hidden = false
-    node.textContent = message
+    showNotice(message)
   }
 
   toast(message, kind = "error") {
-    const host = document.getElementById("toast-host")
-    if (!host) return
-    const error = kind === "error"
-    const persist = kind === "progress"
-    const fill = error ? "bg-margem" : "bg-caixa"
-    host.innerHTML = `
-      <div data-controller="toast" data-toast data-toast-kind="${this.escape(kind)}" data-toast-timeout-ms="${persist ? "0" : "5000"}" role="${error ? "alert" : "status"}" class="flex items-start justify-between gap-4 ${fill} px-5 py-3 text-white md:px-8">
-        <p>${this.escape(message)}</p>
-        <button type="button" class="shrink-0 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-action="toast#dismiss">Fechar</button>
-      </div>
-    `
+    showToast(message, kind)
   }
 
   escape(value) {
-    return String(value || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
+    return escapeHtml(value)
   }
 }

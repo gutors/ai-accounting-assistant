@@ -9,7 +9,8 @@
 <% chave_value = identified ? identification.chave : params[:chave] %>
 <% context_caption_value = identified ? identification.context_caption : params[:context_caption] %>
 <% kind_value = identified ? identification.kind : params[:kind] %>
-<% submit_disabled = identified && identification.recibo? && identification.amount_cents.to_i <= 0 %>
+<% kind_locked = !identified || locked %>
+<% submit_disabled = identified && !(identification.amount_cents.to_i.positive? && identification.document_on.present? && identification.payee.present?) %>
 <div id="identify-book" class="grid max-w-[28rem] content-start gap-4">
   <p class="max-w-[36ch] text-ink-soft<%= " hidden" if loaded %>" <%= "hidden" if loaded %> data-document-identify-target="wait">Inclua o documento. Valor, data e favorecido saem do arquivo.</p>
   <div id="fields" class="grid gap-4<%= " hidden" unless loaded %>" <%= "hidden" unless loaded %> data-document-identify-target="fields">
@@ -22,8 +23,8 @@
     </div>
     <div>
       <label for="kind" class="mb-1 block font-medium">Tipo</label>
-      <%= select_tag :kind, options_for_select([ [ "Nota fiscal", "nota_fiscal" ], [ "Recibo", "recibo" ] ], kind_value), id: "kind", disabled: true, class: "w-full rounded border border-rule bg-sheet px-3 py-2" %>
-      <% if identified %>
+      <%= select_tag :kind, options_for_select([ [ "Nota fiscal", "nota_fiscal" ], [ "Recibo", "recibo" ] ], kind_value), id: "kind", disabled: kind_locked, class: "w-full rounded border border-rule bg-sheet px-3 py-2", data: { action: "change->document-identify#kindChanged" } %>
+      <% if identified && locked %>
         <%= hidden_field_tag :kind, identification.kind, id: nil %>
       <% end %>
     </div>
@@ -51,7 +52,7 @@
       <% end %>
       <p class="mt-1 text-meta text-ink-soft<%= " text-caixa" if locked %>" data-origin="payee"><%= identified ? identification.origin_stamp : "" %></p>
     </div>
-    <div<%= " class=\"hidden\"" unless nf %> <%= "hidden" unless nf %>>
+    <div data-document-identify-target="chaveWrap"<%= " class=\"hidden\"" unless nf %> <%= "hidden" unless nf %>>
       <label for="chave" class="mb-1 block font-medium">Chave de acesso (opcional)</label>
       <%= text_field_tag :chave, chave_value, id: "chave", disabled: locked || !nf, class: "w-full rounded border border-rule bg-sheet px-3 py-2 font-mono text-meta", autocomplete: "off" %>
       <% if locked && nf %>

@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = [ "wait", "fields", "drop", "preview", "input", "submit", "thumb", "thumbWrap", "proofFile", "pdfThumb" ]
+  static targets = [ "wait", "fields", "drop", "preview", "input", "submit", "thumb", "thumbWrap", "proofFile", "pdfThumb", "chaveWrap" ]
 
   pick() {
     this.inputTarget.click()
@@ -71,6 +71,20 @@ export default class extends Controller {
     if (preview) {
       preview.hidden = true
       preview.classList.add("hidden")
+    }
+  }
+
+  kindChanged(event) {
+    const isNota = event.target.value === "nota_fiscal"
+    const chaveWrap = this.element.querySelector("[data-document-identify-target='chaveWrap']")
+    const chaveInput = this.element.querySelector("#chave")
+    if (chaveWrap) {
+      chaveWrap.hidden = !isNota
+      chaveWrap.classList.toggle("hidden", !isNota)
+    }
+    if (chaveInput) {
+      chaveInput.disabled = !isNota
+      if (!isNota) chaveInput.value = ""
     }
   }
 

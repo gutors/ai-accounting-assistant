@@ -298,17 +298,15 @@ RSpec.describe "Document lote", type: :system do
     expect(page).not_to have_css("[data-document-lote-target=proof] img", visible: true)
   end
 
-  it "one XML Tipo is readonly input then chave" do
+  it "one XML Tipo is disabled select then chave" do
     open_lote
     attach_file "file", xml_path("proc-nfe-padaria.xml", vnf: "155.00", emit: "Padaria Central", dhemi: "2026-05-11T10:00:00-03:00", chave: lote_chave(0)), make_visible: true
     wait_one_xml
 
     expect(page.find("label[for=kind]").text).to eq("Tipo")
-    kind = find("#kind")
-    expect(kind.value).to eq("Nota fiscal")
-    expect(kind[:readonly]).to be_present
-    expect(kind.disabled?).to eq(false)
-    expect(page).not_to have_css("select#kind", visible: true)
+    kind = find("select#kind[disabled]")
+    expect(kind.value).to eq("nota_fiscal")
+    expect(kind.disabled?).to eq(true)
     next_id = page.evaluate_script(<<~JS)
       (function() {
         var kind = document.querySelector("#kind")
@@ -320,13 +318,13 @@ RSpec.describe "Document lote", type: :system do
     expect(next_id).to eq("chave")
   end
 
-  it "one jpg Tipo is readonly Recibo and hides chave" do
+  it "one jpg Tipo is editable Recibo and hides chave" do
     open_lote
     attach_file "file", write_upload("empty.jpg", "jpeg-bytes"), make_visible: true
 
-    kind = find("#kind")
-    expect(kind.value).to eq("Recibo")
-    expect(kind[:readonly]).to be_present
+    kind = find("select#kind")
+    expect(kind.value).to eq("recibo")
+    expect(kind.disabled?).to eq(false)
     expect(find_field("amount").value).to eq("")
     expect(find_field("date").value).to eq("")
     expect(find_field("payee").value).to eq("")
@@ -376,9 +374,9 @@ RSpec.describe "Document lote", type: :system do
   it "select Digitar Recibo hides chave" do
     open_lote
     attach_file "file", write_upload("empty.jpg", "jpeg-bytes"), make_visible: true
-    expect(page).to have_field("kind", with: "Recibo", readonly: true)
+    expect(page).to have_select("kind", selected: "Recibo")
 
-    expect(find_field("kind", readonly: true).value).to eq("Recibo")
+    expect(find("select#kind").value).to eq("recibo")
     expect(page).not_to have_css("#chave", visible: true)
     expect(page.find("#chave", visible: :hidden).disabled?).to be(true)
   end
