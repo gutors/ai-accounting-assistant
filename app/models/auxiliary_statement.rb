@@ -108,75 +108,23 @@ class AuxiliaryStatement < ApplicationRecord
   end
 
   def submit_attach(label:, pdf:, bank_account: nil)
-    errors.clear
-    if month.closed?
-      errors.add(:base, Month::CLOSED)
-      return self
-    end
-
-    normalized = label.to_s.strip
-    return self unless validate_label(normalized)
-    return self unless validate_bank_account(bank_account)
-    return self unless validate_pdf(pdf, required: true)
-
-    computed_slug = self.class.slug_for(normalized)
-    computed_package_slug = self.class.package_slug_for(label: normalized, bank_account: bank_account)
-    if duplicate_package_slug?(computed_package_slug)
-      errors.add(:base, DUPLICATE_SLUG)
-      return self
-    end
-
-    assign_attributes(
-      label: normalized,
+    persist_submission(
+      label: label.to_s.strip,
       bank_account: bank_account,
-      slug: computed_slug,
-      package_slug: computed_package_slug
+      pdf: pdf,
+      pdf_required: true,
+      exclude_id: nil
     )
-
-    transaction do
-      save!
-      self.pdf.attach(pdf)
-    end
-    self
-  rescue ActiveRecord::RecordNotUnique
-    errors.add(:base, DUPLICATE_SLUG)
-    self
   end
 
   def replace(pdf: nil, label: :unchanged, bank_account: :unchanged)
-    errors.clear
-    if month.closed?
-      errors.add(:base, Month::CLOSED)
-      return self
-    end
-
-    candidate_label = label == :unchanged ? self.label : label.to_s.strip
-    candidate_account = bank_account == :unchanged ? self.bank_account : bank_account
-
-    return self unless validate_label(candidate_label)
-    return self unless validate_bank_account(candidate_account)
-    return self unless validate_pdf(pdf, required: false)
-
-    computed_slug = self.class.slug_for(candidate_label)
-    computed_package_slug = self.class.package_slug_for(label: candidate_label, bank_account: candidate_account)
-    if duplicate_package_slug?(computed_package_slug, exclude_id: id)
-      errors.add(:base, DUPLICATE_SLUG)
-      return self
-    end
-
-    transaction do
-      update!(
-        label: candidate_label,
-        bank_account: candidate_account,
-        slug: computed_slug,
-        package_slug: computed_package_slug
-      )
-      self.pdf.attach(pdf) if pdf.present?
-    end
-    self
-  rescue ActiveRecord::RecordNotUnique
-    errors.add(:base, DUPLICATE_SLUG)
-    self
+    persist_submission(
+      label: label == :unchanged ? self.label : label.to_s.strip,
+      bank_account: bank_account == :unchanged ? self.bank_account : bank_account,
+      pdf: pdf,
+      pdf_required: false,
+      exclude_id: id
+    )
   end
 
   def remove_from_month
@@ -186,14 +134,46 @@ class AuxiliaryStatement < ApplicationRecord
       return self
     end
 
-    transaction do
-      pdf.purge if pdf.attached?
-      destroy!
-    end
+    destroy!
     self
   end
 
   private
+
+  def persist_submission(label:, bank_account:, pdf:, pdf_required:, exclude_id:)
+    errors.clear
+    if month.closed?
+      errors.add(:base, Month::CLOSED)
+      return self
+    end
+
+    return self unless validate_label(label)
+    return self unless validate_bank_account(bank_account)
+    return self unless validate_pdf(pdf, required: pdf_required)
+
+    computed_slug = self.class.slug_for(label)
+    computed_package_slug = self.class.package_slug_for(label: label, bank_account: bank_account)
+    if duplicate_package_slug?(computed_package_slug, exclude_id: exclude_id)
+      errors.add(:base, DUPLICATE_SLUG)
+      return self
+    end
+
+    assign_attributes(
+      label: label,
+      bank_account: bank_account,
+      slug: computed_slug,
+      package_slug: computed_package_slug
+    )
+
+    transaction do
+      save!
+      self.pdf.attach(pdf) if pdf.present?
+    end
+    self
+  rescue ActiveRecord::RecordNotUnique
+    errors.add(:base, DUPLICATE_SLUG)
+    self
+  end
 
   def validate_label(normalized)
     if normalized.blank?

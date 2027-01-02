@@ -114,10 +114,7 @@ class Month < ApplicationRecord
         next
       end
 
-      auxiliary_statements.find_each do |auxiliary|
-        auxiliary.pdf.purge if auxiliary.pdf.attached?
-        auxiliary.destroy!
-      end
+      auxiliary_statements.find_each(&:destroy!)
       bank_statements.find_each(&:destroy!)
       destroy!
     end

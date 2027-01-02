@@ -1,6 +1,7 @@
 require "rails_helper"
 
 RSpec.describe AuxiliaryStatement, type: :model do
+  include ActiveJob::TestHelper
   def organization
     @organization ||= create_organization!(name: "ONG Norte")
   end
@@ -223,7 +224,9 @@ RSpec.describe AuxiliaryStatement, type: :model do
       auxiliary = described_class.attach(month: month, label: "BB Rende Fácil", pdf: statement_pdf)
       blob_id = auxiliary.pdf.blob.id
 
-      auxiliary.remove_from_month
+      perform_enqueued_jobs do
+        auxiliary.remove_from_month
+      end
 
       expect(auxiliary.errors).to be_empty
       expect(described_class.exists?(auxiliary.id)).to be(false)
@@ -249,7 +252,9 @@ RSpec.describe AuxiliaryStatement, type: :model do
       auxiliary = described_class.attach(month: month, label: "BB Rende Fácil", pdf: statement_pdf)
       blob_id = auxiliary.pdf.blob.id
 
-      month.discard_never_sent
+      perform_enqueued_jobs do
+        month.discard_never_sent
+      end
 
       expect(month.errors).to be_empty
       expect(Month.exists?(month.id)).to be(false)

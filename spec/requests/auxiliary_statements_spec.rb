@@ -1,6 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Auxiliary statements", type: :request do
+  include ActiveJob::TestHelper
   def open_with_account(compe: "001", name: "Conta Principal")
     account, organization = plant_coordinator
     sign_in_as(account, organization: organization)
@@ -185,7 +186,9 @@ RSpec.describe "Auxiliary statements", type: :request do
     open_aux = AuxiliaryStatement.attach(month: month, label: "BB Rende Fácil", pdf: statement_pdf)
     blob_id = open_aux.pdf.blob.id
 
-    delete "/months/2026-05/auxiliary_statements/#{open_aux.id}"
+    perform_enqueued_jobs do
+      delete "/months/2026-05/auxiliary_statements/#{open_aux.id}"
+    end
 
     expect(response).to have_http_status(:found)
     expect(response).to redirect_to("/months/2026-05")
