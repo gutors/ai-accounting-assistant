@@ -31,11 +31,13 @@ RSpec.describe BankStatement, type: :model do
     expect(BankStatement.where(month: month, bank_account: bb_account).count).to eq(1)
   end
 
-  it "BB May 2026 fixture yields 18 Inflows and 13 Payments" do
+  it "BB May 2026 fixture yields 13 Inflows and 8 Payments omitting Rende Facil" do
     statement = BankStatement.import(month: month, bank_account: bb_account, pdf: statement_pdf, spreadsheet: bb_xlsx)
 
-    expect(statement.inflows.count).to eq(18)
+    expect(statement.inflows.count).to eq(13)
     expect(statement.payments.count).to eq(8)
+    expect(statement.inflows.where("history ILIKE ?", "%rende%")).to be_empty
+    expect(statement.payments.where("history ILIKE ?", "%rende%")).to be_empty
   end
 
   it "BB fixture tarifa is Payment 15500 cents on 2026-05-11" do
@@ -106,11 +108,13 @@ RSpec.describe BankStatement, type: :model do
     expect(BankStatement.count).to eq(0)
   end
 
-  it "import BB csv yields 18 Inflows and 13 Payments" do
+  it "import BB csv yields 13 Inflows and 8 Payments omitting Rende Facil" do
     statement = BankStatement.import(month: month, bank_account: bb_account, pdf: statement_pdf, spreadsheet: bb_csv)
 
-    expect(statement.inflows.count).to eq(18)
+    expect(statement.inflows.count).to eq(13)
     expect(statement.payments.count).to eq(8)
+    expect(statement.inflows.where("history ILIKE ?", "%rende%")).to be_empty
+    expect(statement.payments.where("history ILIKE ?", "%rende%")).to be_empty
   end
 
   it "PagSeguro May 2026 fixture yields 64 Inflows and 7 Payments" do
@@ -390,8 +394,52 @@ RSpec.describe BankStatement, type: :model do
     expect(statement.payments.first.history).to eq("Transferência — BB Rende Fácil")
   end
 
-  it "persist_import on COMPE 001 inserts Rende Facil credit as Inflow" do
+  it "persist_import on COMPE 001 skips Rende Facil credit and debit while inserting ordinary movements" do
     statement = BankStatement.create!(month: month, bank_account: bb_account)
+    movements = [
+      StatementSpreadsheet::Movement.new(
+        occurred_on: Date.new(2026, 5, 4),
+        amount_cents: 1000,
+        history: "Pix - Recebido — entrada",
+        credit: true
+      ),
+      StatementSpreadsheet::Movement.new(
+        occurred_on: Date.new(2026, 5, 6),
+        amount_cents: 61000,
+        history: "BB Rende Fácil — Rende Facil",
+        credit: true
+      ),
+      StatementSpreadsheet::Movement.new(
+        occurred_on: Date.new(2026, 5, 11),
+        amount_cents: 2000,
+        history: "Transferência — BB Rende Fácil",
+        credit: false
+      ),
+      StatementSpreadsheet::Movement.new(
+        occurred_on: Date.new(2026, 5, 20),
+        amount_cents: 3000,
+        history: "Pix - Enviado — saida",
+        credit: false
+      )
+    ]
+    statement.send(
+      :persist_import,
+      pdf: nil,
+      spreadsheet: one_row_csv,
+      movements: movements
+    )
+
+    expect(statement.inflows.count).to eq(1)
+    expect(statement.inflows.first.history).to eq("Pix - Recebido — entrada")
+    expect(statement.payments.count).to eq(1)
+    expect(statement.payments.first.history).to eq("Pix - Enviado — saida")
+    expect(statement.inflows.where("history ILIKE ?", "%rende%")).to be_empty
+    expect(statement.payments.where("history ILIKE ?", "%rende%")).to be_empty
+  end
+
+  it "persist_import on COMPE 033 inserts Rende Facil credit as Inflow" do
+    santander = BankAccount.create_for(organization: organization, name: "Santander", compe: "033")
+    statement = BankStatement.create!(month: month, bank_account: santander)
     movement = StatementSpreadsheet::Movement.new(
       occurred_on: Date.new(2026, 5, 4),
       amount_cents: 1000,

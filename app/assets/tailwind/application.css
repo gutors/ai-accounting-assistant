@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./matches.css";
+@import "./auxiliary_statements.css";
 
 /* Self-hosted IBM Plex (OFL, Latin subset). Propshaft rewrites the url() to the digested /assets/ path. */
 @font-face {
@@ -144,6 +145,35 @@
   .lote-row.is-error > *:first-child {
     border-left: 3px solid var(--color-margem);
     padding-left: 12px;
+  }
+
+  @media (max-width: 767px) {
+    .lote-head {
+      display: none;
+    }
+
+    .lote-row {
+      grid-template-columns: 1fr;
+    }
+
+    .lote-row > * {
+      padding-right: 0;
+      padding-left: 0;
+      border-right: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .lote-row > * + * {
+      padding-top: 0;
+    }
+
+    .lote-row.is-error > *:first-child {
+      padding-left: 12px;
+    }
+
+    .lote-row .text-right {
+      text-align: left;
+    }
   }
 
   /* The section heading's own rule becomes the measure while a wave is in flight: one
@@ -655,6 +685,13 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     text-align: right;
+  }
+
+  .document-caption {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--color-ink-soft);
+    overflow-wrap: anywhere;
   }
 
   @media (min-width: 768px) {

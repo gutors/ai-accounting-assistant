@@ -27,6 +27,7 @@ module RecordHelpers
     Payment.delete_all
     Inflow.delete_all
     BankStatement.delete_all
+    AuxiliaryStatement.delete_all
     SupportingDocument.delete_all
     Justification.delete_all
     Match.delete_all

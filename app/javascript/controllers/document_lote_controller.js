@@ -10,6 +10,7 @@ const INCLUDING = "Incluindo documento…"
 export default class extends Controller {
   static targets = [
     "input", "drop", "editor", "proof", "heading", "rule", "wave", "caption", "clear", "identifying",
+    "batchCaptionWrap", "batchCaption", "contextCaption",
     "kind", "chave", "chaveWrap", "amount", "date", "payee", "observation",
     "thumb", "pdfThumb",
     "amountOrigin", "dateOrigin", "payeeOrigin", "toolbar", "sheet", "pair"
@@ -32,6 +33,7 @@ export default class extends Controller {
   connect() {
     this.items = []
     this.selected = null
+    this.batchCaption = ""
     this.busy = false
     this.sending = new Set()
     this.identifyingInFlight = false
@@ -53,9 +55,14 @@ export default class extends Controller {
     if (queued.length) this.pumpIdentify()
   }
 
+  batchCaptionTyped() {
+    this.batchCaption = this.batchCaptionTarget.value
+  }
+
   typed() {
     const item = this.selectedItem()
     if (!item || this.sending.has(item.id) || item.status === "error" || item.status === "identifying") return
+    item.contextCaption = this.contextCaptionTarget.value
     item.observation = this.observationTarget.value
     if (!item.locked) {
       item.amount = this.amountTarget.value
@@ -91,16 +98,21 @@ export default class extends Controller {
     const ready = this.items.filter((item) => item.status === "pronto" && !this.sending.has(item.id))
     if (!ready.length) return
     const data = this.formData()
+    if (this.loteSheet() && this.batchCaption.trim()) {
+      data.append("batch_caption", this.batchCaption)
+    }
     ready.forEach((item) => this.appendDocument(data, item))
     const sent = ready.map((item) => item.id)
     this.beginSend(sent)
     this.submit("/supporting_documents/batch", data, true).then((response) => {
       if (!response.ok) return
+      const previousCount = this.items.length
       const sentIds = new Set(sent)
       this.items = this.items.filter((item) => {
         if (sentIds.has(item.id)) this.revokePreview(item)
         return !sentIds.has(item.id)
       })
+      this.reconcileBatchCaptionOnShrink(previousCount)
       this.retainSelectionAfterRemovals(sentIds)
       this.render()
     }).finally(() => this.endSend(sent))
@@ -121,8 +133,10 @@ export default class extends Controller {
   removeSelected() {
     const item = this.selectedItem()
     if (!item) return
+    const previousCount = this.items.length
     this.items = this.items.filter((row) => row.id !== item.id)
     this.revokePreview(item)
+    this.reconcileBatchCaptionOnShrink(previousCount)
     this.selected = this.items[0] ? this.items[0].id : null
     this.render()
   }
@@ -131,7 +145,22 @@ export default class extends Controller {
     this.items.forEach((item) => this.revokePreview(item))
     this.items = []
     this.selected = null
+    this.resetBatchCaption()
     this.render()
+  }
+
+  resetBatchCaption() {
+    this.batchCaption = ""
+    if (this.hasBatchCaptionTarget) this.batchCaptionTarget.value = ""
+  }
+
+  reconcileBatchCaptionOnShrink(previousCount) {
+    if (previousCount < 2 || this.items.length >= 2) return
+    const caption = this.batchCaption.trim()
+    if (this.items.length === 1 && caption && !this.items[0].contextCaption.trim()) {
+      this.items[0].contextCaption = caption
+    }
+    this.resetBatchCaption()
   }
 
   enqueue(file) {
@@ -147,6 +176,7 @@ export default class extends Controller {
       date: "",
       payee: "",
       chave: "",
+      contextCaption: "",
       observation: "",
       origin: "",
       locked: false,
@@ -231,11 +261,16 @@ export default class extends Controller {
 
   postOne(item) {
     const data = this.formData()
+    if (this.loteSheet() && this.batchCaption.trim()) {
+      data.append("batch_caption", this.batchCaption)
+    }
     this.appendDocument(data, item)
     return this.submit("/supporting_documents/batch", data, false).then((response) => {
       if (!response.ok) return
+      const previousCount = this.items.length
       this.items = this.items.filter((row) => row.id !== item.id)
       this.revokePreview(item)
+      this.reconcileBatchCaptionOnShrink(previousCount)
       this.retainSelectionAfterRemovals(new Set([ item.id ]))
       this.render()
     })
@@ -263,11 +298,14 @@ export default class extends Controller {
     this.editorTarget.hidden = empty
     this.headingTarget.textContent = this.items.length === 1 ? "Incluir documento" : "Incluir documentos"
     if (empty) {
+      this.resetBatchCaption()
+      if (this.hasBatchCaptionWrapTarget) this.batchCaptionWrapTarget.hidden = true
       this.ruleTarget.hidden = true
       this.waveTarget.hidden = true
       this.element.classList.remove("is-measuring")
       return
     }
+    this.batchCaptionWrapTarget.hidden = !this.loteSheet()
     this.paintBook()
     this.renderToolbar()
     this.renderSheet()
@@ -377,6 +415,7 @@ export default class extends Controller {
     this.amountTarget.value = item.amount
     this.dateTarget.value = item.date
     this.payeeTarget.value = item.payee
+    this.contextCaptionTarget.value = item.contextCaption
     this.observationTarget.value = item.observation
     const origin = item.origin || "Digitado"
     this.amountOriginTarget.textContent = origin
@@ -495,6 +534,7 @@ export default class extends Controller {
     data.append("documents[][amount]", item.amount)
     data.append("documents[][date]", item.date)
     data.append("documents[][payee]", item.payee)
+    if (item.contextCaption) data.append("documents[][context_caption]", item.contextCaption)
     if (item.observation) data.append("documents[][observation]", item.observation)
     if (item.chave) data.append("documents[][chave]", item.chave)
   }

@@ -106,8 +106,12 @@ class SummarySpreadsheet
   end
 
   def inflows
-    Inflow.joins(:bank_statement).where(bank_statements: { month_id: @month.id })
-      .includes(bank_statement: :bank_account).order(:occurred_on, :id)
+    Inflow.without_catalog(
+      Inflow.joins(:bank_statement)
+        .where(bank_statements: { month_id: @month.id })
+        .includes(bank_statement: { bank_account: :bank })
+        .order(:occurred_on, :id)
+    )
   end
 
   def write_unmatched(sheet, row)

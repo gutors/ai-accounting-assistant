@@ -14,6 +14,7 @@ class Month < ApplicationRecord
   belongs_to :organization
 
   has_many :bank_statements, dependent: :restrict_with_exception
+  has_many :auxiliary_statements, dependent: :restrict_with_exception
   has_many :matches, dependent: :destroy
   has_many :supporting_documents, dependent: :nullify
 
@@ -113,6 +114,7 @@ class Month < ApplicationRecord
         next
       end
 
+      auxiliary_statements.find_each(&:destroy!)
       bank_statements.find_each(&:destroy!)
       destroy!
     end

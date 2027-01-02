@@ -252,7 +252,14 @@ class ApplicationController < ActionController::Base
     @organization = focused_organization
     @active_bank_accounts = @organization.bank_accounts.where(active: true).includes(:bank).order(:name)
     @statements_by_account_id = @month.bank_statements.with_attached_pdf.with_attached_spreadsheet.index_by(&:bank_account_id)
-    @inflows = Inflow.joins(:bank_statement).where(bank_statements: { month_id: @month.id }).includes(bank_statement: :bank_account).order(:occurred_on, :id).to_a
+    @auxiliary_slots = AuxiliaryStatement.slots_for(@month, @active_bank_accounts)
+    @auxiliary_form ||= { label: "", bank_account_id: nil }
+    @inflows = Inflow.without_catalog(
+      Inflow.joins(:bank_statement)
+        .where(bank_statements: { month_id: @month.id })
+        .includes(bank_statement: { bank_account: :bank })
+        .order(:occurred_on, :id)
+    )
     @payments = Payment.without_catalog(
       Payment.joins(:bank_statement).where(bank_statements: { month_id: @month.id })
         .includes(:extra_exception_kind, match: :supporting_documents, bank_statement: { bank_account: :bank })
@@ -303,10 +310,13 @@ class ApplicationController < ActionController::Base
   end
 
   def assign_bank_account_form_from_params
+    raw_expected = params[:expected_auxiliary_statements]
+    expected_text = raw_expected.is_a?(Array) ? raw_expected.join("\n") : raw_expected.to_s
     @bank_account_form = {
       name: params[:name].to_s,
       compe: params[:compe],
-      coordinates: params[:coordinates].to_s
+      coordinates: params[:coordinates].to_s,
+      expected_auxiliary_statements: expected_text
     }
   end
 
@@ -315,7 +325,8 @@ class ApplicationController < ActionController::Base
     @bank_account_form ||= {
       name: editing&.name.to_s,
       compe: editing&.bank&.compe,
-      coordinates: editing&.coordinates.to_s
+      coordinates: editing&.coordinates.to_s,
+      expected_auxiliary_statements: Array(editing&.expected_auxiliary_statements).join("\n")
     }
   end
 

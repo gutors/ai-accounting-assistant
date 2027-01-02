@@ -22,7 +22,7 @@ RSpec.describe "Bank statements", type: :request do
 
     follow_redirect!
     expect(toast_node(response.body)["data-toast-kind"]).to eq("success")
-    expect(toast_message(response.body)).to eq("Extrato de Conta Principal importado: 18 recebimentos e 8 pagamentos.")
+    expect(toast_message(response.body)).to eq("Extrato de Conta Principal importado: 13 recebimentos e 8 pagamentos.")
 
     get "/months/2026-05"
     expect(response.body).to include("Presente")
@@ -30,7 +30,7 @@ RSpec.describe "Bank statements", type: :request do
     expect(response.body).to include("extrato-maio-2026.xlsx")
   end
 
-  it "POST BB xlsx persists 18 Inflows and 13 Payments" do
+  it "POST BB xlsx persists 13 Inflows and 8 Payments" do
     _account, _organization, bank_account = open_with_account
 
     post "/months/2026-05/bank_statements", params: {
@@ -38,7 +38,7 @@ RSpec.describe "Bank statements", type: :request do
     }
 
     statement = bank_account.bank_statements.last
-    expect(statement.inflows.count).to eq(18)
+    expect(statement.inflows.count).to eq(13)
     expect(statement.payments.count).to eq(8)
   end
 
@@ -197,7 +197,7 @@ RSpec.describe "Bank statements", type: :request do
     expect(BankStatement.joins(:month).where(months: { organization_id: organization.id }).count).to eq(0)
   end
 
-  it "POST BB csv persists 18 Inflows and 13 Payments" do
+  it "POST BB csv persists 13 Inflows and 8 Payments" do
     _account, _organization, bank_account = open_with_account
 
     post "/months/2026-05/bank_statements", params: {
@@ -205,7 +205,7 @@ RSpec.describe "Bank statements", type: :request do
     }
 
     statement = bank_account.bank_statements.last
-    expect(statement.inflows.count).to eq(18)
+    expect(statement.inflows.count).to eq(13)
     expect(statement.payments.count).to eq(8)
   end
 
@@ -412,6 +412,31 @@ RSpec.describe "Bank statements", type: :request do
     post "/months/2026-05/bank_statements", params: {
       bank_account_id: bank_account.id, spreadsheet: catalog_ordinary_and_credit_bb_csv
     }
+
+    follow_redirect!
+    expect(toast_message(response.body)).to eq("Extrato de Conta Principal importado: 1 recebimento e 1 pagamento.")
+  end
+
+  it "import toast counts 1 recebimento and 1 pagamento omitting catalog credit and debit" do
+    _account, _organization, bank_account = open_with_account
+    content = <<~CSV
+      Data,observacao,Data balancete,Agencia Origem,Lote,Numero Documento,Cod. Historico,Historico,Valor R$ ,Inf.,Detalhamento Hist.
+      04/05/2026,,04/05/2026,0000,00000,0,821,Pix - Recebido,"10,00 ",C,entrada
+      06/05/2026,,06/05/2026,0000,00000,9903,798,BB Rende Fácil,"610,00 ",C,Rende Facil
+      11/05/2026,,11/05/2026,0000,00000,9903,351,BB Rende Fácil,"20,00 ",D,Rende Facil
+      20/05/2026,,20/05/2026,0000,00000,0,144,Pix - Enviado,"30,00 ",D,saida
+    CSV
+    csv = upload_path("catalog-both-directions.csv", content, "text/csv")
+
+    post "/months/2026-05/bank_statements", params: {
+      bank_account_id: bank_account.id, spreadsheet: csv
+    }
+
+    statement = bank_account.bank_statements.last
+    expect(statement.inflows.count).to eq(1)
+    expect(statement.inflows.first.history).to eq("Pix - Recebido — entrada")
+    expect(statement.payments.count).to eq(1)
+    expect(statement.payments.first.history).to eq("Pix - Enviado — saida")
 
     follow_redirect!
     expect(toast_message(response.body)).to eq("Extrato de Conta Principal importado: 1 recebimento e 1 pagamento.")

@@ -85,6 +85,10 @@
         </div>
       <% end %>
       <div>
+        <label for="context_caption" class="mb-1 block font-medium"><%= document.context_caption_edit_label %></label>
+        <%= text_area_tag :context_caption, document.context_caption, id: "context_caption", disabled: document.context_caption_locked?, class: "w-full rounded border border-rule bg-sheet px-3 py-2 disabled:bg-paper", rows: 2 %>
+      </div>
+      <div>
         <label for="observation" class="mb-1 block font-medium">Observação (opcional)</label>
         <%= text_area_tag :observation, document.observation, id: "observation", class: "w-full rounded border border-rule bg-sheet px-3 py-2", rows: 3 %>
       </div>

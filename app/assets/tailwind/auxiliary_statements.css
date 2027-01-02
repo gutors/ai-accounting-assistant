@@ -1,0 +1,47 @@
+@layer components {
+  .aux-fold > summary {
+    cursor: pointer;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-rule);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+
+  .aux-fold-meta {
+    margin-left: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
+    color: var(--color-ink-soft);
+  }
+
+  .aux-fold-body {
+    padding-top: 0.75rem;
+  }
+
+  .aux-fold .ledger-row:not(.ledger-head) {
+    font-size: 0.9375rem;
+  }
+
+  .aux-wrap {
+    overflow-wrap: anywhere;
+  }
+
+  .aux-row-actions {
+    justify-content: flex-end;
+  }
+
+  @media (min-width: 768px) {
+    .ledger-aux {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) 6.5rem minmax(0, 1.4fr) 6.5rem;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .aux-row-actions {
+      justify-content: flex-start;
+      padding-top: 4px;
+    }
+  }
+}

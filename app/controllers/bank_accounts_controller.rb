@@ -6,13 +6,15 @@ class BankAccountsController < ApplicationController
       organization: focused_organization,
       name: params[:name],
       compe: params[:compe],
-      coordinates: params[:coordinates]
+      coordinates: params[:coordinates],
+      expected_auxiliary_statements: bank_account_params[:expected_auxiliary_statements]
     )
 
     if bank_account.persisted?
       redirect_success(setup_item_path("banks"), ActionToast.bank_account_created(bank_account))
     else
       @setup_item = "banks"
+      @bank_account_error = bank_account.errors[:expected_auxiliary_statements].first
       load_setup
       assign_bank_account_form_from_params
       prepare_bank_account_form
@@ -33,6 +35,7 @@ class BankAccountsController < ApplicationController
       redirect_success(setup_item_path("banks"), bank_account_toast(bank_account, was_active))
     else
       editing_id = bank_account.id
+      @bank_account_error = bank_account.errors[:expected_auxiliary_statements].first
       bank_account.reload
       @setup_item = "banks"
       load_setup
@@ -46,7 +49,11 @@ class BankAccountsController < ApplicationController
   private
 
   def bank_account_params
-    params.permit(:name, :compe, :coordinates, :active)
+    permitted = params.permit(:name, :compe, :coordinates, :active, :expected_auxiliary_statements)
+    if params[:expected_auxiliary_statements].is_a?(Array)
+      permitted[:expected_auxiliary_statements] = params.permit(expected_auxiliary_statements: [])[:expected_auxiliary_statements]
+    end
+    permitted
   end
 
   # The flag the person flipped is the outcome worth naming; a plain field save is just a save.

@@ -24,6 +24,6 @@
   <% if @setup_desk.selected == "archive" %>
     <p class="mt-1 text-meta text-ink-soft">Pasta do Google Drive onde o fechamento grava o mês.</p>
   <% end %>
-  <%= render "shared/notice", message: (@accountant_error.presence || @certificate_error.presence).to_s %>
+  <%= render "shared/notice", message: (@accountant_error.presence || @certificate_error.presence || @bank_account_error.presence).to_s %>
   <%= render "setup/#{@setup_desk.selected}" %>
 </article>

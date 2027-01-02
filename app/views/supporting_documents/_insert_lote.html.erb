@@ -10,6 +10,11 @@
     <p>Incluir documentos</p>
     <p class="text-meta text-ink-soft">Solte as fotos ou o XML, ou clique para escolher.</p>
   </button>
+  <div hidden class="mt-4 max-w-[36rem]" data-document-lote-target="batchCaptionWrap">
+    <label for="batch_caption" class="mb-0.5 block font-medium">Legenda do lote (opcional)</label>
+    <%= text_field_tag :batch_caption, nil, id: "batch_caption", autocomplete: "off", class: "w-full rounded border border-rule bg-sheet px-3 py-2", data: { document_lote_target: "batchCaption", action: "input->document-lote#batchCaptionTyped" } %>
+    <p class="mt-1 text-meta text-ink-soft">Aplicada aos documentos deste lote sem legenda própria.</p>
+  </div>
   <div hidden data-document-lote-target="editor">
     <div class="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_28rem] md:gap-6">
       <aside class="rounded border border-rule bg-sheet p-3" data-document-lote-target="proof">
@@ -53,6 +58,10 @@
           <label for="payee" class="mb-0.5 block font-medium">Favorecido</label>
           <%= text_field_tag :payee, nil, id: "payee", class: "w-full rounded border border-rule bg-sheet px-3 py-2", autocomplete: "off", data: { document_lote_target: "payee", action: "input->document-lote#typed" } %>
           <p class="mt-1 text-meta text-ink-soft" data-origin="payee" data-document-lote-target="payeeOrigin"></p>
+        </div>
+        <div>
+          <label for="context_caption" class="mb-0.5 block font-medium">Legenda de contexto (opcional)</label>
+          <%= text_area_tag :context_caption, nil, id: "context_caption", class: "w-full rounded border border-rule bg-sheet px-3 py-2", rows: 2, data: { document_lote_target: "contextCaption", action: "input->document-lote#typed" } %>
         </div>
         <div>
           <label for="observation" class="mb-0.5 block font-medium">Observação (opcional)</label>

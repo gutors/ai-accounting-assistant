@@ -18,6 +18,11 @@
           <div>
             <p class="text-meta text-ink-soft"><%= bank_account.coordinates %></p>
             <p class="text-meta text-ink-soft">extrato-<%= bank_account.slug %></p>
+            <% if bank_account.expected_auxiliary_statements.any? %>
+              <p class="text-meta text-ink-soft aux-wrap">
+                Auxiliares esperados: <%= bank_account.expected_auxiliary_statements.join(", ") %>
+              </p>
+            <% end %>
           </div>
           <span class="text-ink-soft"><%= bank_account.active? ? "Ativa" : "Inativa" %></span>
           <span>
@@ -49,6 +54,18 @@
     <div>
       <label for="coordinates" class="mb-1 block font-medium">Agência/Conta Corrente</label>
       <%= text_field_tag :coordinates, @bank_account_form[:coordinates], id: "coordinates", class: "w-full rounded border border-rule bg-sheet px-3 py-2", autocomplete: "off" %>
+    </div>
+    <div class="md:col-span-2">
+      <label for="expected_auxiliary_statements" class="mb-1 block font-medium">Extratos auxiliares esperados (opcional)</label>
+      <%= text_area_tag :expected_auxiliary_statements,
+            @bank_account_form[:expected_auxiliary_statements],
+            id: "expected_auxiliary_statements",
+            rows: 3,
+            placeholder: "Um por linha, ex.:\nBB Rende Fácil\nFundo Reserva",
+            class: "w-full rounded border border-rule bg-sheet px-3 py-2" %>
+      <p class="mt-1 text-meta text-ink-soft">
+        Um rótulo por linha. Aparecem pré-listados nos meses abertos para anexar o PDF; não bloqueiam o fechamento.
+      </p>
     </div>
     <div class="md:col-span-2">
       <%= submit_tag editing ? "Salvar conta" : "Adicionar conta", class: "rounded bg-caixa px-4 py-2 font-semibold text-white" %>

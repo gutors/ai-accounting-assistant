@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_13_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -62,6 +62,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_13_180000) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "auxiliary_statements", force: :cascade do |t|
+    t.bigint "month_id", null: false
+    t.bigint "bank_account_id"
+    t.string "label", limit: 100, null: false
+    t.string "slug", null: false
+    t.string "package_slug", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bank_account_id"], name: "index_auxiliary_statements_on_bank_account_id"
+    t.index ["month_id", "package_slug"], name: "index_auxiliary_statements_on_month_id_and_package_slug", unique: true
+    t.index ["month_id"], name: "index_auxiliary_statements_on_month_id"
+  end
+
   create_table "bank_accounts", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.bigint "bank_id", null: false
@@ -71,6 +84,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_13_180000) do
     t.bigint "organization_id", null: false
     t.string "slug", null: false
     t.datetime "updated_at", null: false
+    t.string "expected_auxiliary_statements", default: [], null: false, array: true
     t.index ["bank_id"], name: "index_bank_accounts_on_bank_id"
     t.index ["organization_id", "name"], name: "index_bank_accounts_on_organization_id_and_name", unique: true
     t.index ["organization_id", "slug"], name: "index_bank_accounts_on_organization_id_and_slug", unique: true
@@ -175,9 +189,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_13_180000) do
     t.text "sefaz_pkcs12_ciphertext"
     t.string "sefaz_titular_cnpj"
     t.datetime "updated_at", null: false
-    t.bigint "principal_coordinator_account_id", null: false
     t.boolean "bank_fee_exception_active", default: true, null: false
     t.boolean "accountant_fee_exception_active", default: true, null: false
+    t.bigint "principal_coordinator_account_id", null: false
     t.index "lower((name)::text)", name: "index_organizations_on_lower_name", unique: true
     t.index ["principal_coordinator_account_id"], name: "index_organizations_on_principal_coordinator_account_id"
   end
@@ -215,6 +229,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_13_180000) do
     t.string "payee", null: false
     t.boolean "sefaz_confirm_pending", default: false, null: false
     t.datetime "updated_at", null: false
+    t.text "context_caption"
+    t.string "intake_channel", default: "web", null: false
     t.index ["account_id"], name: "index_supporting_documents_on_account_id"
     t.index ["justification_id"], name: "index_supporting_documents_on_justification_id"
     t.index ["match_id"], name: "index_supporting_documents_on_match_id"
@@ -227,6 +243,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_13_180000) do
   add_foreign_key "accesses", "organizations"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "auxiliary_statements", "bank_accounts"
+  add_foreign_key "auxiliary_statements", "months"
   add_foreign_key "bank_accounts", "banks"
   add_foreign_key "bank_accounts", "organizations"
   add_foreign_key "bank_statements", "bank_accounts"

@@ -34,8 +34,10 @@ class MonthPackage
 
   def statement_files
     paths = {}
+    main_slugs = Set.new
     @month.bank_statements.includes(:bank_account).find_each do |statement|
       slug = statement.bank_account.slug
+      main_slugs.add(slug)
       if statement.pdf.attached?
         paths["extratos/extrato-#{slug}.#{blob_ext(statement.pdf)}"] = statement.pdf.download
       end
@@ -43,7 +45,22 @@ class MonthPackage
         paths["extratos/extrato-#{slug}.#{blob_ext(statement.spreadsheet)}"] = statement.spreadsheet.download
       end
     end
+    @month.auxiliary_statements.with_attached_pdf.order(:id).each do |auxiliary|
+      next unless auxiliary.pdf.attached?
+
+      path = auxiliary_statement_path(auxiliary, paths, main_slugs)
+      paths[path] = auxiliary.pdf.download
+    end
     paths
+  end
+
+  def auxiliary_statement_path(auxiliary, existing_paths, main_slugs)
+    candidate = "extratos/extrato-#{auxiliary.package_slug}.pdf"
+    if existing_paths.key?(candidate) || main_slugs.include?(auxiliary.package_slug)
+      "extratos/extrato-#{auxiliary.package_slug}-aux-#{auxiliary.id}.pdf"
+    else
+      candidate
+    end
   end
 
   def document_files
