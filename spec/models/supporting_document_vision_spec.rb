@@ -279,4 +279,12 @@ RSpec.describe "SupportingDocument vision fallback", type: :model do
     expect(doc.persisted?).to be(false)
     expect(doc.errors[:base]).to include(SupportingDocument::MISSING_FIELDS)
   end
+
+  it "sets triage_status pix_proof when VisionDocumentReader flags pix_proof true (F7)" do
+    stub_vision_fields("comprovante-pix.jpg", pix_proof: true)
+
+    doc = SupportingDocument.identify(organization: organization, photo: photo_jpg("comprovante-pix.jpg"))
+
+    expect(doc.pix_proof?).to be(true)
+  end
 end

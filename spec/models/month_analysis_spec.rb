@@ -251,5 +251,69 @@ RSpec.describe MonthAnalysis, type: :model do
     expect(analysis.reload.status).to eq("completed")
     expect(analysis.pix_flagged_count).to eq(1)
     expect(extra_pix.reload.pix_proof?).to be(true)
+
+    # F9: re-running does not double-count already-flagged pix_proof documents
+    rerun = described_class.enqueue_for(month)
+    described_class.perform_for(rerun.id)
+    expect(rerun.reload.pix_flagged_count).to eq(0)
+  end
+
+  it "recovers cleanly from RecordNotUnique during concurrent enqueue_for (F2)" do
+    existing = described_class.create!(month: month, status: "running")
+    allow(described_class).to receive(:find_by).and_call_original
+    allow(described_class).to receive(:find_by).with(month_id: month.id).and_return(nil)
+
+    expect {
+      analysis = described_class.enqueue_for(month)
+      expect(analysis.id).to eq(existing.id)
+      expect(analysis.status).to eq("queued")
+    }.to have_enqueued_job(MonthAnalysisJob).with(existing.id)
+  end
+
+  it "skips writing suggestions and Pix flags if month closes while reader runs (F3)" do
+    payment = plant_payment(statement, 20000, history: "Pix Teste")
+    doc = plant_doc(payee: "Comprovante", amount: "190,00")
+
+    allow(AssistedSuggestionReader.current).to receive(:suggest) do
+      month.update!(closed: true)
+      AssistedSuggestionReader::Result.new(
+        matches: [
+          AssistedSuggestionReader::MatchProposal.new(
+            payment_ids: [ payment.id ],
+            supporting_document_ids: [ doc.id ],
+            reason: "Stale",
+            draft_observation: nil,
+            confidence: "high"
+          )
+        ],
+        exceptions: [],
+        pix_proof_document_ids: [ doc.id ]
+      )
+    end
+
+    analysis = described_class.enqueue_for(month)
+    described_class.perform_for(analysis.id)
+
+    expect(analysis.reload.status).to eq("failed")
+    expect(analysis.error_message).to eq(Month::CLOSED)
+    expect(month.assisted_suggestions.count).to eq(0)
+    expect(doc.reload.pix_proof?).to be(false)
+  end
+
+  it "rejects multiple payment_ids when confirm_item_for marks an exception (F8)" do
+    p1 = plant_payment(statement, 1500, history: "Tarifa 1")
+    p2 = plant_payment(statement, 1600, history: "Tarifa 2")
+
+    result = described_class.confirm_item_for(
+      month,
+      item_kind: "exception",
+      payment_ids: [ p1.id, p2.id ],
+      exception_kind: "bank_fee"
+    )
+
+    expect(result[:ok]).to be(false)
+    expect(result[:error]).to eq(Payment::UNKNOWN_KIND)
+    expect(p1.reload.missing_document?).to be(true)
+    expect(p2.reload.missing_document?).to be(true)
   end
 end

@@ -72,6 +72,8 @@ class SupportingDocument
         next_chave = vision_chave
       end
 
+      self.triage_status = "pix_proof" if result.pix_proof == true
+
       merged_cents = next_cents
       merged_on = next_on
       merged_payee = next_payee

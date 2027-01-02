@@ -335,20 +335,13 @@ class ApplicationController < ActionController::Base
 
     @merged_suggestions_for_month ||= begin
       deterministic_matches = match_proposals_for_page
-      if @month.assisted_suggestions.exists?
-        strong_matches = deterministic_matches.select(&:strong?)
-        strong_exceptions = ExceptionSuggestion.assign(@organization, match_proposals: strong_matches)
-        AssistedSuggestion.merge_for_month(
-          @month,
-          deterministic_matches: deterministic_matches,
-          deterministic_exceptions: strong_exceptions
-        )
-      else
-        {
-          matches: deterministic_matches,
-          exceptions: ExceptionSuggestion.assign(@organization, match_proposals: deterministic_matches)
-        }
-      end
+      strong_matches = deterministic_matches.select(&:strong?)
+      strong_exceptions = ExceptionSuggestion.assign(@organization, match_proposals: strong_matches)
+      AssistedSuggestion.merge_for_month(
+        @month,
+        deterministic_matches: deterministic_matches,
+        deterministic_exceptions: strong_exceptions
+      )
     end
   end
 

@@ -101,18 +101,18 @@ module VisionDocumentReader
       images = extract_images(bytes, filename)
       return Miss.new if images.empty?
 
-      response = post_request(api_key: api_key, images: images)
-      unless response.is_a?(Net::HTTPSuccess)
-        Rails.logger.info("vision_document_reader http_status=#{response.code}")
-        return Miss.new
-      end
+      payload = OpenAiChatClient.post_json(
+        api_key: api_key,
+        base_url: ENV["AI_VISION_BASE_URL"].to_s.strip.presence || DEFAULT_BASE_URL,
+        model: ENV["AI_VISION_MODEL"].to_s.strip.presence || DEFAULT_MODEL,
+        timeout_seconds: ENV["AI_VISION_TIMEOUT_SECONDS"],
+        default_timeout: DEFAULT_TIMEOUT_SECONDS,
+        messages: build_messages(images),
+        log_prefix: "vision_document_reader"
+      )
+      return Miss.new unless payload
 
-      parse_response(response.body)
-    rescue Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, Net::ProtocolError,
-      SocketError, SystemCallError, OpenSSL::SSL::SSLError, JSON::ParserError,
-      URI::InvalidURIError, ArgumentError, IOError => e
-      Rails.logger.info("vision_document_reader error=#{e.class}")
-      Miss.new
+      sanitize_result(payload)
     end
 
     private
@@ -142,27 +142,7 @@ module VisionDocumentReader
       end
     end
 
-    def post_request(api_key:, images:)
-      base_url = ENV["AI_VISION_BASE_URL"].to_s.strip.presence || DEFAULT_BASE_URL
-      uri = URI.parse("#{base_url.chomp('/')}/chat/completions")
-      raise URI::InvalidURIError, "base URL must be HTTP(S)" unless uri.is_a?(URI::HTTP) && uri.host.present?
-      model = ENV["AI_VISION_MODEL"].to_s.strip.presence || DEFAULT_MODEL
-      timeout = resolved_timeout
-
-      http = Net::HTTP.new(uri.host, uri.port)
-      http.use_ssl = uri.scheme == "https"
-      http.open_timeout = timeout
-      http.read_timeout = timeout
-
-      request = Net::HTTP::Post.new(uri.request_uri)
-      request["Authorization"] = "Bearer #{api_key}"
-      request["Content-Type"] = "application/json"
-      request.body = JSON.generate(build_payload(model: model, images: images))
-
-      http.request(request)
-    end
-
-    def build_payload(model:, images:)
+    def build_messages(images)
       content = [ { type: "text", text: "Extraia os campos deste documento." } ]
       images.each do |image|
         encoded = Base64.strict_encode64(image[:bytes])
@@ -172,38 +152,10 @@ module VisionDocumentReader
         }
       end
 
-      {
-        model: model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: PROMPT },
-          { role: "user", content: content }
-        ]
-      }
-    end
-
-    def resolved_timeout
-      raw = ENV["AI_VISION_TIMEOUT_SECONDS"]
-      parsed = raw.nil? ? DEFAULT_TIMEOUT_SECONDS : Integer(raw, exception: false)
-      (parsed || DEFAULT_TIMEOUT_SECONDS).clamp(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS)
-    end
-
-    def parse_response(body)
-      envelope = JSON.parse(body.to_s)
-      return Miss.new unless envelope.is_a?(Hash)
-
-      choices = envelope["choices"]
-      return Miss.new unless choices.is_a?(Array) && choices.first.is_a?(Hash)
-
-      raw_content = choices.first.dig("message", "content")
-      return Miss.new unless raw_content.is_a?(String)
-
-      cleaned = raw_content.strip.gsub(/\A```(?:json)?\s*|\s*```\z/i, "")
-      payload = JSON.parse(cleaned)
-      return Miss.new unless payload.is_a?(Hash)
-
-      sanitize_result(payload)
+      [
+        { role: "system", content: PROMPT },
+        { role: "user", content: content }
+      ]
     end
 
     def sanitize_result(payload)

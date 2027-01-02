@@ -261,13 +261,20 @@ class AssistedSuggestion < ApplicationRecord
     def persist(rows, pix_proof_document_ids: [])
       match_count = rows.count { |row| row[:suggestion_type] == "match" }
       exception_count = rows.count { |row| row[:suggestion_type] == "exception" }
+      closed = false
 
-      AssistedSuggestion.transaction do
-        @month.assisted_suggestions.delete_all
-        rows.each do |row|
-          @month.assisted_suggestions.create!(row)
+      @month.with_lock do
+        if @month.closed?
+          closed = true
+        else
+          @month.assisted_suggestions.delete_all
+          rows.each do |row|
+            @month.assisted_suggestions.create!(row)
+          end
         end
       end
+
+      return RefreshOutcome.new(status: :closed, match_count: 0, exception_count: 0) if closed
 
       RefreshOutcome.new(
         status: :updated,

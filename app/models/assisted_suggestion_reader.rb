@@ -103,18 +103,25 @@ module AssistedSuggestionReader
       api_key = resolved_api_key
       return Unavailable.new unless api_key
 
-      response = post_request(api_key: api_key, payload: payload)
-      unless response.is_a?(Net::HTTPSuccess)
-        Rails.logger.info("assisted_suggestion_reader http_status=#{response.code}")
-        return Unavailable.new
-      end
+      parsed = OpenAiChatClient.post_json(
+        api_key: api_key,
+        base_url: resolved_base_url,
+        model: resolved_model,
+        timeout_seconds: resolved_timeout_raw,
+        default_timeout: DEFAULT_TIMEOUT_SECONDS,
+        messages: [
+          { role: "system", content: PROMPT },
+          { role: "user", content: JSON.generate(payload) }
+        ],
+        log_prefix: "assisted_suggestion_reader"
+      )
+      return Unavailable.new unless parsed
 
-      parse_response(response.body)
-    rescue Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, Net::ProtocolError,
-      SocketError, SystemCallError, OpenSSL::SSL::SSLError, JSON::ParserError,
-      URI::InvalidURIError, ArgumentError, IOError => e
-      Rails.logger.info("assisted_suggestion_reader error=#{e.class}")
-      Unavailable.new
+      Result.new(
+        matches: parse_matches(parsed["matches"]),
+        exceptions: parse_exceptions(parsed["exceptions"]),
+        pix_proof_document_ids: strict_int_array(parsed["pix_proof_document_ids"])
+      )
     end
 
     private
@@ -135,57 +142,8 @@ module AssistedSuggestionReader
         DEFAULT_MODEL
     end
 
-    def resolved_timeout
-      raw = ENV["AI_SUGGESTION_TIMEOUT_SECONDS"].presence || ENV["AI_VISION_TIMEOUT_SECONDS"].presence
-      parsed = raw.nil? ? DEFAULT_TIMEOUT_SECONDS : Integer(raw, exception: false)
-      (parsed || DEFAULT_TIMEOUT_SECONDS).clamp(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS)
-    end
-
-    def post_request(api_key:, payload:)
-      uri = URI.parse("#{resolved_base_url.chomp('/')}/chat/completions")
-      raise URI::InvalidURIError, "base URL must be HTTP(S)" unless uri.is_a?(URI::HTTP) && uri.host.present?
-
-      timeout = resolved_timeout
-      http = Net::HTTP.new(uri.host, uri.port)
-      http.use_ssl = uri.scheme == "https"
-      http.open_timeout = timeout
-      http.read_timeout = timeout
-
-      request = Net::HTTP::Post.new(uri.request_uri)
-      request["Authorization"] = "Bearer #{api_key}"
-      request["Content-Type"] = "application/json"
-      request.body = JSON.generate(
-        model: resolved_model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: PROMPT },
-          { role: "user", content: JSON.generate(payload) }
-        ]
-      )
-
-      http.request(request)
-    end
-
-    def parse_response(body)
-      envelope = JSON.parse(body.to_s)
-      return Unavailable.new unless envelope.is_a?(Hash)
-
-      choices = envelope["choices"]
-      return Unavailable.new unless choices.is_a?(Array) && choices.first.is_a?(Hash)
-
-      raw_content = choices.first.dig("message", "content")
-      return Unavailable.new unless raw_content.is_a?(String)
-
-      cleaned = raw_content.strip.gsub(/\A```(?:json)?\s*|\s*```\z/i, "")
-      parsed = JSON.parse(cleaned)
-      return Unavailable.new unless parsed.is_a?(Hash)
-
-      Result.new(
-        matches: parse_matches(parsed["matches"]),
-        exceptions: parse_exceptions(parsed["exceptions"]),
-        pix_proof_document_ids: strict_int_array(parsed["pix_proof_document_ids"])
-      )
+    def resolved_timeout_raw
+      ENV["AI_SUGGESTION_TIMEOUT_SECONDS"].presence || ENV["AI_VISION_TIMEOUT_SECONDS"].presence
     end
 
     def parse_matches(raw)

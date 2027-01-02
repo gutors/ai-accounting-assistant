@@ -19,21 +19,40 @@ class MonthAnalysis < ApplicationRecord
   end
 
   def self.enqueue_for(month)
-    analysis = month.month_analysis || month.build_month_analysis
-    if month.closed?
-      analysis.errors.add(:base, Month::CLOSED)
-      return analysis
+    analysis = nil
+    should_enqueue = false
+
+    month.with_lock do
+      analysis = find_by(month_id: month.id) || new(month_id: month.id)
+      if month.closed?
+        analysis.errors.add(:base, Month::CLOSED)
+        next
+      end
+
+      attrs = {
+        status: "queued",
+        error_message: nil,
+        started_at: nil,
+        finished_at: nil,
+        pix_flagged_count: 0
+      }
+      if analysis.persisted?
+        analysis.update!(attrs)
+      else
+        begin
+          transaction(requires_new: true) do
+            analysis.assign_attributes(attrs)
+            analysis.save!
+          end
+        rescue ActiveRecord::RecordNotUnique
+          analysis = find_by!(month_id: month.id)
+          analysis.update!(attrs)
+        end
+      end
+      should_enqueue = true
     end
 
-    analysis.assign_attributes(
-      status: "queued",
-      error_message: nil,
-      started_at: nil,
-      finished_at: nil,
-      pix_flagged_count: 0
-    )
-    analysis.save!
-    MonthAnalysisJob.perform_later(analysis.id)
+    MonthAnalysisJob.perform_later(analysis.id) if should_enqueue
     analysis
   end
 
@@ -42,30 +61,42 @@ class MonthAnalysis < ApplicationRecord
     return unless analysis
 
     month = analysis.month
-    if month.closed?
-      analysis.update!(status: "failed", error_message: Month::CLOSED, finished_at: Time.current)
-      return analysis
+    closed_before = false
+    month.with_lock do
+      if month.closed?
+        analysis.update!(status: "failed", error_message: Month::CLOSED, finished_at: Time.current)
+        closed_before = true
+      else
+        analysis.update!(status: "running", started_at: Time.current, error_message: nil)
+      end
     end
+    return analysis if closed_before
 
-    analysis.update!(status: "running", started_at: Time.current, error_message: nil)
     outcome = AssistedSuggestion.refresh_for(month)
 
-    if outcome.status == :unavailable
-      analysis.update!(
-        status: "failed",
-        error_message: UNAVAILABLE_MESSAGE,
-        finished_at: Time.current
-      )
-      return analysis
+    month.with_lock do
+      if month.closed? || outcome.status == :closed
+        analysis.update!(
+          status: "failed",
+          error_message: Month::CLOSED,
+          finished_at: Time.current
+        )
+      elsif outcome.status == :unavailable
+        analysis.update!(
+          status: "failed",
+          error_message: UNAVAILABLE_MESSAGE,
+          finished_at: Time.current
+        )
+      else
+        flagged = flag_pix_proofs(month, outcome.pix_proof_document_ids)
+        analysis.update!(
+          status: "completed",
+          pix_flagged_count: flagged,
+          error_message: nil,
+          finished_at: Time.current
+        )
+      end
     end
-
-    flagged = flag_pix_proofs(month, outcome.pix_proof_document_ids)
-    analysis.update!(
-      status: "completed",
-      pix_flagged_count: flagged,
-      error_message: nil,
-      finished_at: Time.current
-    )
     analysis
   rescue StandardError => e
     Rails.logger.info("month_analysis error=#{e.class}")
@@ -83,44 +114,52 @@ class MonthAnalysis < ApplicationRecord
 
     month.organization.supporting_documents
       .unmatched
-      .where(month_id: [ nil, month.id ], id: ids)
+      .where(month_id: [ nil, month.id ], id: ids, triage_status: "document")
       .update_all(triage_status: "pix_proof")
   end
 
   def self.confirm_ready_for(month)
-    return { error: Month::CLOSED, matches: 0, exceptions: 0 } if month.closed?
-
-    ready = ReviewBlocks.new(month).call.ready_items
     confirmed_matches = 0
     confirmed_exceptions = 0
+    error = nil
 
-    transaction do
+    month.with_lock do
+      if month.closed?
+        error = Month::CLOSED
+        next
+      end
+
+      ready = ReviewBlocks.new(month).call.ready_items
       ready.each do |item|
         if item.item_kind == "match"
-          next unless item.payments.all? { |payment| payment.reload.missing_document? }
-          next unless item.documents.all? { |doc| doc.reload.match_id.nil? }
+          p_ids = item.payments.map(&:id).sort
+          d_ids = item.documents.map(&:id).sort
+          locked_payments = Payment.lock.where(id: p_ids).order(:id).to_a
+          locked_docs = SupportingDocument.lock.where(id: d_ids).order(:id).to_a
+          next unless locked_payments.size == p_ids.size && locked_payments.all?(&:missing_document?)
+          next unless locked_docs.size == d_ids.size && locked_docs.all? { |doc| doc.match_id.nil? }
 
           match = Match.confirm(
             month: month,
-            payments: item.payments,
-            supporting_documents: item.documents,
+            payments: locked_payments,
+            supporting_documents: locked_docs,
             observation: item.draft_observation
           )
           confirmed_matches += 1 if match.errors.empty?
         else
-          payment = item.payments.first
-          next unless payment&.reload&.missing_document?
+          locked_payment = Payment.lock.find_by(id: item.payments.first&.id)
+          next unless locked_payment&.missing_document?
 
-          payment.mark_document_exception(
+          locked_payment.mark_document_exception(
             item.exception_kind,
             extra_exception_kind_id: item.extra_exception_kind_id
           )
-          confirmed_exceptions += 1 if payment.errors.empty?
+          confirmed_exceptions += 1 if locked_payment.errors.empty?
         end
       end
     end
 
-    { error: nil, matches: confirmed_matches, exceptions: confirmed_exceptions }
+    { error: error, matches: confirmed_matches, exceptions: confirmed_exceptions }
   end
 
   def self.confirm_item_for(
@@ -153,6 +192,8 @@ class MonthAnalysis < ApplicationRecord
 
       { ok: true, kind: "match", error: nil }
     elsif item_kind.to_s == "exception"
+      return { ok: false, error: Payment::UNKNOWN_KIND } unless p_ids.size == 1
+
       payment = payments.first
       payment.mark_document_exception(
         exception_kind.presence,

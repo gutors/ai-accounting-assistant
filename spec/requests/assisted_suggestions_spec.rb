@@ -162,4 +162,26 @@ RSpec.describe "Assisted suggestions HTTP and workspace UI", type: :request do
     expect(html.at_css("[data-suggestion-reason]")).to be_nil
     expect(response.body).to include("Padaria Central")
   end
+
+  it "keeps deterministic accountant_fee consistent with or without unrelated assisted suggestions (F4)" do
+    signed_in
+    organization.update!(accountant_presentation_name: "Ana", accountant_pix_key: "chave-pix")
+    plant_payment(statement, 50000, history: "Pix enviado chave-pix")
+    plant_doc(payee: "Padaria Central", amount: "200,00")
+
+    get "/months/2026-08/matches"
+    expect(response.body).to include("Honorário do contador")
+
+    other_pay = plant_payment(statement, 9000, history: "Pix Outro")
+    other_doc = plant_doc(payee: "Outro", amount: "85,00")
+    month.assisted_suggestions.create!(
+      suggestion_type: "match",
+      payment_ids: [ other_pay.id ],
+      supporting_document_ids: [ other_doc.id ],
+      reason: "Não relacionado"
+    )
+
+    get "/months/2026-08/matches"
+    expect(response.body).to include("Honorário do contador")
+  end
 end

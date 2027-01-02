@@ -28,6 +28,10 @@
     <div role="alert" class="rounded border border-margem bg-sheet p-4 text-margem">
       <p class="font-semibold"><%= @analysis.error_message.presence || MonthAnalysis::UNAVAILABLE_MESSAGE %></p>
     </div>
+  <% elsif @analysis&.completed? && @analysis.pix_flagged_count.positive? %>
+    <p class="text-meta text-ink-soft" data-pix-flagged-count>
+      <%= @analysis.pix_flagged_count %> <%= @analysis.pix_flagged_count == 1 ? "comprovante de Pix separado" : "comprovantes de Pix separados" %> na última análise.
+    </p>
   <% end %>
 
   <%= render "month_analyses/block_ready" %>

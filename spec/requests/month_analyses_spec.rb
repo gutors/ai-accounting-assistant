@@ -224,9 +224,23 @@ RSpec.describe "Month analyses HTTP and 3-block review", type: :request do
     patch "/supporting_documents/#{pix_doc.id}/triage", params: { triage_status: "document", return_to: "/\\evil.example" }
     expect(response).to redirect_to("/supporting_documents")
 
+    [ "/\t/evil.example", "/\n/evil.example" ].each do |bad_return|
+      patch "/supporting_documents/#{pix_doc.id}/triage", params: { triage_status: "document", return_to: bad_return }
+      expect(response).to redirect_to("/supporting_documents")
+    end
+
     month.update!(closed: true)
     MonthAnalysis.create!(month: month, status: "queued")
     get "/months/2026-08/analysis"
     expect(response.body).not_to include('data-controller="analysis-poll"')
+  end
+
+  it "displays pix_flagged_count when completed analysis separated Pix proofs (F9)" do
+    signed_in
+    plant_payment(statement, 15000, history: "Pix Teste")
+    MonthAnalysis.create!(month: month, status: "completed", pix_flagged_count: 2)
+
+    get "/months/2026-08/analysis"
+    expect(response.body).to include("2 comprovantes de Pix separados na última análise.")
   end
 end
