@@ -121,19 +121,54 @@ class SupportingDocumentsController < ApplicationController
     end
   end
 
+  def triage
+    document = mutate_document
+    return unless document
+
+    if submitter_month_locked?(document)
+      render_document_error(SupportingDocument::HAS_MONTH)
+      return
+    end
+    if document.month&.closed?
+      render_document_error(Month::CLOSED)
+      return
+    end
+    if document.match_id.present?
+      render_document_error(Match::DOCUMENT_TAKEN)
+      return
+    end
+
+    status = params[:triage_status].to_s
+    unless SupportingDocument::TRIAGE_STATUSES.include?(status)
+      render_document_error("Situação de triagem inválida")
+      return
+    end
+
+    document.update!(triage_status: status)
+    message = status == "document" ? "Documento resgatado para a lista principal." : "Documento marcado como comprovante Pix."
+    redirect_success(safe_return_path, message)
+  end
+
   def destroy
     document = mutate_document
     return unless document
 
     payee = document.payee
     if document.withdraw
-      redirect_success("/supporting_documents", ActionToast.document_deleted(payee))
+      redirect_success(safe_return_path, ActionToast.document_deleted(payee))
     else
       render_document_error(document.errors[:base].first)
     end
   end
 
   private
+
+  def safe_return_path
+    candidate = params[:return_to].to_s
+    return candidate if candidate.start_with?("/") && !candidate.start_with?("//")
+
+    "/supporting_documents"
+  end
 
   def mutate_document
     document = focused_organization.supporting_documents.find_by(id: params[:id])

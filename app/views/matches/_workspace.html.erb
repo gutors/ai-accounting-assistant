@@ -41,7 +41,7 @@
             <%= check_box_tag "supporting_document_ids[]", document.id, selected_document_ids.include?(document.id), data: { action: "month-match#toggle" } %>
             <span class="match-row-content">
               <span class="match-row-top">
-                <span class="match-meta"><%= document.recibo? ? "Recibo" : "Nota fiscal" %> · <%= l(document.document_on, format: :day_month) %></span>
+                <span class="match-meta"><%= document.recibo? ? "Recibo" : "Nota fiscal" %> · <%= l(document.document_on, format: :day_month) %><% if document.pix_proof? %> · <strong class="font-medium text-margem">Comprovante Pix</strong><% end %></span>
                 <strong class="tabular-nums"><%= format_reais(document.amount_cents) %></strong>
               </span>
               <strong class="match-name"><%= document.payee %></strong>

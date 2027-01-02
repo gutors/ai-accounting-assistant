@@ -1,0 +1,48 @@
+<section aria-labelledby="block-attention-heading" class="space-y-4">
+  <h2 id="block-attention-heading" class="border-b border-rule pb-2 text-lg leading-6 font-semibold">Precisam de atenção</h2>
+  <% if @blocks.attention_items.empty? %>
+    <p class="text-ink-soft">Nenhum item aguardando decisão individual.</p>
+  <% else %>
+    <ul class="divide-y divide-rule rounded border border-rule bg-sheet">
+      <% @blocks.attention_items.each_with_index do |item, index| %>
+        <li class="space-y-3 p-4">
+          <div class="space-y-1">
+            <% item.payments.each do |payment| %>
+              <p class="font-medium break-words"><%= payment.history %> · <span class="tabular-nums"><%= format_reais(payment.amount_cents) %></span></p>
+            <% end %>
+            <% if item.item_kind == "match" %>
+              <p class="text-meta text-ink-soft break-words">Documentos: <%= item.documents.map { |d| "#{d.payee} (#{format_reais(d.amount_cents)})#{d.pix_proof? ? ' [Comprovante Pix]' : ''}" }.join(", ") %></p>
+            <% else %>
+              <p class="text-meta text-ink-soft">Exceção sugerida: <strong class="font-medium text-ink"><%= item.label %></strong></p>
+            <% end %>
+            <p class="text-meta text-ink-soft">Motivo: <%= item.reason %></p>
+          </div>
+          <% unless @month.closed? %>
+            <%= form_with url: "/months/#{@month.year_month}/analysis/confirm_item", method: :post, class: "space-y-3" do %>
+              <%= hidden_field_tag :item_kind, item.item_kind %>
+              <% item.payments.each do |payment| %>
+                <%= hidden_field_tag "payment_ids[]", payment.id %>
+              <% end %>
+              <% item.documents.each do |doc| %>
+                <%= hidden_field_tag "supporting_document_ids[]", doc.id %>
+              <% end %>
+              <%= hidden_field_tag :exception_kind, item.exception_kind if item.exception_kind.present? %>
+              <%= hidden_field_tag :extra_exception_kind_id, item.extra_exception_kind_id if item.extra_exception_kind_id.present? %>
+              <% if item.item_kind == "match" %>
+                <% obs_id = "attention_observation_#{index}" %>
+                <div>
+                  <%= label_tag obs_id, "Observação", class: "mb-1 block text-meta font-medium" %>
+                  <%= text_area_tag :observation, item.draft_observation, id: obs_id, rows: 2, class: "w-full max-w-xl rounded border border-rule bg-sheet px-3 py-2" %>
+                </div>
+              <% end %>
+              <div class="flex flex-wrap items-center gap-3">
+                <%= button_tag item.item_kind == "match" ? "Confirmar casamento" : "Marcar exceção", type: "submit", class: "ds-btn-secondary" %>
+                <%= link_to "Abrir em Casar pagamentos", "/months/#{@month.year_month}/matches", class: "text-meta text-caixa underline underline-offset-2" %>
+              </div>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
