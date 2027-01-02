@@ -1,4 +1,7 @@
 <% proposal = @next_match_proposal %>
+<% exception_suggestion = @exception_suggestions_by_payment_id[@next_suggestion_payment.id] %>
+<% observation_value = params.key?(:observation) ? params[:observation] : proposal&.draft_observation %>
+<% observation_open = @month_error == Match::LESSER || (params[:observation].blank? && proposal&.draft_observation.present?) %>
 <% selected_payment_ids = proposal ? proposal.payments.map(&:id) : [ @next_suggestion_payment.id ] %>
 <% selected_document_ids = proposal ? proposal.supporting_documents.map(&:id) : [] %>
 <% selectable_payments = (@missing_document_payments + Array(proposal&.payments)).uniq(&:id).sort_by { |payment| [ payment.occurred_on, payment.id ] } %>
@@ -10,7 +13,13 @@
   <div class="match-workspace">
     <section class="match-sheet">
       <h2 class="match-heading">Pagamentos em análise</h2>
-      <% if @exception_suggestions_by_payment_id[@next_suggestion_payment.id] %><p class="mb-3 text-meta text-ink-soft">Sugestão de exceção</p><% end %>
+      <% if proposal&.reason.present? %><p class="mb-3 text-meta text-ink-soft" data-suggestion-reason>Motivo: <%= proposal.reason %></p><% end %>
+      <% if exception_suggestion %>
+        <div class="mb-3 flex flex-wrap items-center gap-3 text-meta text-ink-soft" data-exception-suggestion>
+          <span>Sugestão de exceção: <strong class="font-medium text-ink"><%= exception_suggestion.label %></strong><% if exception_suggestion.reason.present? %> — <%= exception_suggestion.reason %><% end %></span>
+          <button type="button" class="text-caixa underline underline-offset-2" data-action="month-match#applySuggestedException" data-kind="<%= exception_suggestion.kind %>" data-extra-id="<%= exception_suggestion.extra_exception_kind_id %>">Preencher exceção</button>
+        </div>
+      <% end %>
       <div class="match-selected" data-month-match-target="selectedPayments"></div>
       <div class="match-picker" data-month-match-target="paymentList">
         <% selectable_payments.each do |payment| %>
@@ -52,9 +61,9 @@
     <div data-month-match-target="documentTotal"><span>Total dos documentos</span><strong data-month-match-target="sumDocuments">R$ 0,00</strong></div>
     <div class="match-difference" data-month-match-target="difference"><span>Diferença · documentos − pagamentos</span><strong data-month-match-target="differenceAmount">—</strong><span data-month-match-target="verdict">Aguardando seleção</span></div>
   </div>
-      <%= tag.details class: "match-observation", data: { month_match_target: "observationDetails" }, open: (@month_error == Match::LESSER) do %><summary><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 2.5h10v8H8l-3 3v-3H3z M5.5 5.25h5 M5.5 7.75h3" /></svg> Observação do casamento <span class="match-required" data-month-match-target="required" hidden>· Obrigatória</span><svg class="match-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4.5 6 3.5 3.5L11.5 6" /></svg></summary>
+      <%= tag.details class: "match-observation", data: { month_match_target: "observationDetails" }, open: observation_open do %><summary><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 2.5h10v8H8l-3 3v-3H3z M5.5 5.25h5 M5.5 7.75h3" /></svg> Observação do casamento <span class="match-required" data-month-match-target="required" hidden>· Obrigatória</span><svg class="match-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m4.5 6 3.5 3.5L11.5 6" /></svg></summary>
         <%= label_tag :observation_match, "Observação do casamento", class: "sr-only" %>
-        <%= text_area_tag :observation, params[:observation], id: "observation_match", rows: 2, class: "mt-2 w-full rounded border border-rule bg-sheet px-3 py-2" %>
+        <%= text_area_tag :observation, observation_value, id: "observation_match", rows: 2, class: "mt-2 w-full rounded border border-rule bg-sheet px-3 py-2" %>
       <% end %>
       <div class="match-actions">
         <%= button_tag "Confirmar casamento", type: "submit", class: "ds-btn-primary match-action", data: { month_match_target: "submit" } %>

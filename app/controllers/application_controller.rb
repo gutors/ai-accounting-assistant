@@ -330,10 +330,32 @@ class ApplicationController < ActionController::Base
     }
   end
 
+  def merged_suggestions_for_month
+    return { matches: [], exceptions: [] } if @month.closed?
+
+    @merged_suggestions_for_month ||= begin
+      deterministic_matches = match_proposals_for_page
+      if @month.assisted_suggestions.exists?
+        strong_matches = deterministic_matches.select(&:strong?)
+        strong_exceptions = ExceptionSuggestion.assign(@organization, match_proposals: strong_matches)
+        AssistedSuggestion.merge_for_month(
+          @month,
+          deterministic_matches: deterministic_matches,
+          deterministic_exceptions: strong_exceptions
+        )
+      else
+        {
+          matches: deterministic_matches,
+          exceptions: ExceptionSuggestion.assign(@organization, match_proposals: deterministic_matches)
+        }
+      end
+    end
+  end
+
   def suggestions_on_month
     return {} if @month.closed?
 
-    match_proposals_for_page.each_with_object({}) do |proposal, index|
+    merged_suggestions_for_month[:matches].each_with_object({}) do |proposal, index|
       proposal.payments.each do |payment|
         next unless payment.bank_statement.month_id == @month.id
 
@@ -345,7 +367,7 @@ class ApplicationController < ActionController::Base
   def exception_suggestions_on_month
     return {} if @month.closed?
 
-    ExceptionSuggestion.assign(@organization, match_proposals: match_proposals_for_page).each_with_object({}) do |proposal, index|
+    merged_suggestions_for_month[:exceptions].each_with_object({}) do |proposal, index|
       next unless proposal.payment.bank_statement.month_id == @month.id
 
       index[proposal.payment.id] = proposal

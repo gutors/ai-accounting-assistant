@@ -9,9 +9,17 @@
     </div>
     <%= link_to "Voltar ao mês", "/months/#{@month.year_month}", class: "text-caixa underline underline-offset-2" %>
   </div>
-  <p class="match-pending <%= "match-pending--missing" if @missing_document_payments.any? %>">
-    <% if @missing_document_payments.empty? %>Nenhum pagamento com documento faltante.<% else %><%= @missing_document_payments.size %> <%= @missing_document_payments.one? ? "pagamento" : "pagamentos" %> com documento faltante.<% end %>
-  </p>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="match-pending <%= "match-pending--missing" if @missing_document_payments.any? %>">
+      <% if @missing_document_payments.empty? %>Nenhum pagamento com documento faltante.<% else %><%= @missing_document_payments.size %> <%= @missing_document_payments.one? ? "pagamento" : "pagamentos" %> com documento faltante.<% end %>
+    </p>
+    <% if !@month.closed? && @missing_document_payments.any? %>
+      <%= form_with url: "/months/#{@month.year_month}/assisted_suggestions", method: :post, class: "inline" do %>
+        <%= hidden_field_tag :bank_account_id, @bank_account_id if @bank_account_id %>
+        <%= button_tag "Buscar sugestões", type: "submit", class: "ds-btn-secondary" %>
+      <% end %>
+    <% end %>
+  </div>
   <p role="alert" data-notice="error" tabindex="-1" data-month-match-target="error" class="match-error" <%= "hidden" if @month_error.blank? %>><%= @month_error %></p>
   <%= form_with url: "/months/#{@month.year_month}/matches", method: :get, class: "month-account-filter", data: { controller: "list-refresh" } do %>
     <div class="month-account-filter-row">

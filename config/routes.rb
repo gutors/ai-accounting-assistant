@@ -66,6 +66,7 @@ Rails.application.routes.draw do
   delete "/months/:year_month/auxiliary_statements/:id", to: "auxiliary_statements#destroy"
   post "/months/:year_month/matches", to: "matches#create"
   delete "/months/:year_month/matches/:id", to: "matches#destroy"
+  post "/months/:year_month/assisted_suggestions", to: "assisted_suggestions#create"
   post "/months/:year_month/document_exceptions", to: "document_exceptions#create"
   post "/months/:year_month/payments/:id/document_exception", to: "document_exceptions#create"
   delete "/months/:year_month/payments/:id/document_exception", to: "document_exceptions#destroy"
