@@ -2,8 +2,8 @@
 
 **Approved**: 2027-01-02 - user: "Aprovo"
 **Settled mid-build:** none
-**Review:** pending
-**Fix pass:** pending
+**Review:** sent at 0252199
+**Fix pass:** done - fixed stale recibo preview copy, malformed chaveWrap class attribute, preview_only vision guard, HttpClient envelope/error guards, partial blank-field origin stamps, 0,00 submit gating, PDF max_pages (-f 1 -l 2), disabled kind during identifying/error, and added missing rule specs
 
 ## Problem
 
@@ -17,7 +17,7 @@ Reuses `SupportingDocument`, `SupportingDocument::ReciboPdf`, `SupportingDocumen
 
 1. Operator uploads photo (JPEG/PNG/WebP) or PDF to `POST /supporting_documents/identify`, `POST /supporting_documents/identify_batch`, or `POST /supporting_documents` -> `SupportingDocumentsController` (exists) -> `SupportingDocument` (exists) / `SupportingDocument::BatchIdentify` (exists)
 2. `SupportingDocument` (exists) runs the deterministic pipeline first: `AuthorizedNfe` (exists) for XML; otherwise `PhotoSymbols` (exists) -> `SefazConsulta` (exists) -> `PublicNfceConsulta` (exists) -> `PhotoFields` (exists) -> `ReciboFields` (exists) for PDF receipts. When XML or identified SEFAZ succeeds, fields lock (`ORIGIN_UPLOADED_XML` / `ORIGIN_IDENTIFIED`) and vision is never called.
-3. When deterministic extraction does not deliver a complete triple (and `!skip_photo_extract`, and either `preview_only` or any of amount/date/payee is still blank), `SupportingDocument` (exists) calls `VisionDocumentReader` (door 1), which converts PDFs via `PhotoPdf` (exists, capped at 2 pages) and calls an OpenAI-compatible HTTP endpoint via Ruby `Net::HTTP` (returning `Miss` when unconfigured, timed out, or errored).
+3. When deterministic extraction does not deliver a complete triple (and `preview_only` and `!skip_photo_extract`), `SupportingDocument` (exists) calls `VisionDocumentReader` (door 1), which converts PDFs via `PhotoPdf` (exists, capped at 2 pages with `-f 1 -l 2`) and calls an OpenAI-compatible HTTP endpoint via Ruby `Net::HTTP` (returning `Miss` when unconfigured, timed out, or errored).
 4. If `VisionDocumentReader` (door 1) returns a valid 44-digit `chave` and SEFAZ has not yet been consulted for it, `SupportingDocument` (exists) invokes `SefazConsulta` (exists); if SEFAZ returns XML/Resumo, fiscal fields win and lock (`ORIGIN_IDENTIFIED`). Otherwise, `SupportingDocument` merges full or partial vision fields (`kind`, `amount_cents`, `document_on`, `payee`, `chave`), stamps `fields_origin: ORIGIN_PHOTO` (`"Lido da foto"`) when any of amount/date/payee came from vision, and never overwrites operator-edited params on save.
 5. Out: `SupportingDocumentsController` (exists) returns preview Turbo Stream (`_insert_book`) or batch JSON (`identify_batch`) with `"Lido da foto"` origin stamp and an unlocked `Tipo` selector (`Nota fiscal` / `Recibo`, toggling `Chave de acesso`) whenever `!fields_locked?`.
 

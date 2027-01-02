@@ -110,6 +110,7 @@ RSpec.describe VisionDocumentReader, type: :model do
       content = JSON.parse(get_req.call.body).dig("messages", 1, "content")
       images = content.select { |part| part["type"] == "image_url" }
       expect(images.size).to eq(2)
+      expect(PhotoPdf).to have_received(:png_pages).with("%PDF-1.4 fake", max_pages: 2)
     end
 
     it "clamps timeout between 1 and 60 seconds" do
@@ -122,6 +123,45 @@ RSpec.describe VisionDocumentReader, type: :model do
 
       stub_env("AI_VISION_API_KEY" => "sk-test-secret", "AI_VISION_TIMEOUT_SECONDS" => "120") do
         VisionDocumentReader::HttpClient.new.read(bytes: jpeg_bytes, filename: "r.jpg")
+      end
+
+      low_http = instance_double(Net::HTTP)
+      allow(low_http).to receive(:use_ssl=)
+      expect(low_http).to receive(:open_timeout=).with(1)
+      expect(low_http).to receive(:read_timeout=).with(1)
+      allow(low_http).to receive(:request).and_return(success_response(kind: "recibo", amount_cents: 100))
+      allow(Net::HTTP).to receive(:new).and_return(low_http)
+
+      stub_env("AI_VISION_API_KEY" => "sk-test-secret", "AI_VISION_TIMEOUT_SECONDS" => "0") do
+        VisionDocumentReader::HttpClient.new.read(bytes: jpeg_bytes, filename: "r.jpg")
+      end
+    end
+
+    it "accepts valid 44-digit chave stripping non-digits, rejects string amount_cents, and strips fenced json" do
+      fenced_body = JSON.generate({
+        choices: [
+          {
+            message: {
+              content: "```json\n#{JSON.generate(
+                kind: "nota_fiscal",
+                amount_cents: "12500",
+                document_on: "2026-08-14",
+                payee: "Mercado",
+                chave: chave_44.scan(/.{4}/).join(" ")
+              )}\n```"
+            }
+          }
+        ]
+      })
+      fenced = Net::HTTPOK.new("1.1", "200", "OK")
+      allow(fenced).to receive(:body).and_return(fenced_body)
+      stub_http(fenced)
+
+      stub_env("AI_VISION_API_KEY" => "sk-test-secret") do
+        result = VisionDocumentReader::HttpClient.new.read(bytes: jpeg_bytes, filename: "nf.jpg")
+        expect(result).to be_a(VisionDocumentReader::Result)
+        expect(result.chave).to eq(chave_44)
+        expect(result.amount_cents).to be_nil
       end
     end
 
@@ -192,6 +232,24 @@ RSpec.describe VisionDocumentReader, type: :model do
       expect(logs).to include("vision_document_reader http_status=429")
       expect(logs).to include("vision_document_reader error=Net::ReadTimeout")
       expect(logs).to include("vision_document_reader error=JSON::ParserError")
+    end
+
+    it "returns Miss without raising on non-Hash JSON envelopes, malformed choices, and schemeless base URL" do
+      [ "[1,2,3]", '{"choices":"oops"}', '{"choices":[123]}' ].each do |bad_body|
+        resp = Net::HTTPOK.new("1.1", "200", "OK")
+        allow(resp).to receive(:body).and_return(bad_body)
+        stub_http(resp)
+
+        stub_env("AI_VISION_API_KEY" => "sk-test-secret") do
+          expect(VisionDocumentReader::HttpClient.new.read(bytes: jpeg_bytes, filename: "r.jpg"))
+            .to be_a(VisionDocumentReader::Miss)
+        end
+      end
+
+      stub_env("AI_VISION_API_KEY" => "sk-test-secret", "AI_VISION_BASE_URL" => "localhost:1234/v1") do
+        expect(VisionDocumentReader::HttpClient.new.read(bytes: jpeg_bytes, filename: "r.jpg"))
+          .to be_a(VisionDocumentReader::Miss)
+      end
     end
   end
 end

@@ -34,7 +34,7 @@
       <% if locked %>
         <%= hidden_field_tag :amount, amount_value, id: nil %>
       <% end %>
-      <p class="mt-1 text-meta text-ink-soft<%= " text-caixa" if locked %>" data-origin="amount"><%= identified ? identification.origin_stamp : "" %></p>
+      <p class="mt-1 text-meta text-ink-soft<%= " text-caixa" if locked %>" data-origin="amount"><%= identified ? (amount_value.present? ? identification.origin_stamp : "Digitado") : "" %></p>
     </div>
     <div>
       <label for="date" class="mb-1 block font-medium">Data</label>
@@ -42,7 +42,7 @@
       <% if locked %>
         <%= hidden_field_tag :date, date_value, id: nil %>
       <% end %>
-      <p class="mt-1 text-meta text-ink-soft<%= " text-caixa" if locked %>" data-origin="date"><%= identified ? identification.origin_stamp : "" %></p>
+      <p class="mt-1 text-meta text-ink-soft<%= " text-caixa" if locked %>" data-origin="date"><%= identified ? (date_value.present? ? identification.origin_stamp : "Digitado") : "" %></p>
     </div>
     <div>
       <label for="payee" class="mb-1 block font-medium">Favorecido</label>
@@ -50,9 +50,9 @@
       <% if locked %>
         <%= hidden_field_tag :payee, payee_value, id: nil %>
       <% end %>
-      <p class="mt-1 text-meta text-ink-soft<%= " text-caixa" if locked %>" data-origin="payee"><%= identified ? identification.origin_stamp : "" %></p>
+      <p class="mt-1 text-meta text-ink-soft<%= " text-caixa" if locked %>" data-origin="payee"><%= identified ? (payee_value.present? ? identification.origin_stamp : "Digitado") : "" %></p>
     </div>
-    <div data-document-identify-target="chaveWrap"<%= " class=\"hidden\"" unless nf %> <%= "hidden" unless nf %>>
+    <div data-document-identify-target="chaveWrap" class="<%= "hidden" unless nf %>" <%= "hidden" unless nf %>>
       <label for="chave" class="mb-1 block font-medium">Chave de acesso (opcional)</label>
       <%= text_field_tag :chave, chave_value, id: "chave", disabled: locked || !nf, class: "w-full rounded border border-rule bg-sheet px-3 py-2 font-mono text-meta", autocomplete: "off" %>
       <% if locked && nf %>

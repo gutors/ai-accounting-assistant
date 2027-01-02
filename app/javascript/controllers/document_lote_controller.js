@@ -421,7 +421,7 @@ export default class extends Controller {
     if (!item) return
     const kindCode = item.kind || (item.arquivo === "XML" ? "nota_fiscal" : "recibo")
     this.kindTarget.value = kindCode
-    this.kindTarget.disabled = item.locked
+    this.kindTarget.disabled = item.locked || item.status === "error" || item.status === "identifying"
     this.paintChave(item)
     this.amountTarget.value = item.amount
     this.dateTarget.value = item.date
@@ -429,9 +429,9 @@ export default class extends Controller {
     this.contextCaptionTarget.value = item.contextCaption
     this.observationTarget.value = item.observation
     const origin = item.origin || "Digitado"
-    this.amountOriginTarget.textContent = origin
-    this.dateOriginTarget.textContent = origin
-    this.payeeOriginTarget.textContent = origin
+    this.amountOriginTarget.textContent = item.amount ? origin : "Digitado"
+    this.dateOriginTarget.textContent = item.date ? origin : "Digitado"
+    this.payeeOriginTarget.textContent = item.payee ? origin : "Digitado"
     const lock = item.locked
     this.amountTarget.disabled = lock
     this.dateTarget.disabled = lock

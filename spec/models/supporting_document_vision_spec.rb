@@ -165,4 +165,118 @@ RSpec.describe "SupportingDocument vision fallback", type: :model do
     expect(doc.document_on).to eq(Date.new(2026, 8, 22))
     expect(doc.payee).to eq("Revisado Operador")
   end
+
+  it "skips VisionDocumentReader when SefazConsulta returns Resumo (criterion 1)" do
+    install_certificate(organization)
+    stub_photo_symbols("danfe-resumo.jpg", chave: nfce_chave)
+    SefazConsulta.current.set(
+      nfce_chave,
+      SefazConsulta::Resumo.new(amount_cents: 18000, payee: "Loja Resumo", document_on: Date.new(2026, 8, 9))
+    )
+
+    doc = SupportingDocument.identify(organization: organization, photo: photo_jpg("danfe-resumo.jpg"))
+
+    expect(doc.fields_locked?).to be(true)
+    expect(doc.fields_origin).to eq(SupportingDocument::ORIGIN_IDENTIFIED)
+    expect(doc.amount_cents).to eq(18000)
+    expect(VisionDocumentReader.current.call_count).to eq(0)
+  end
+
+  it "skips VisionDocumentReader when PublicNfceConsulta returns a complete triple (criterion 2)" do
+    stub_photo_symbols("qr-publico.jpg", qr_url: nfce_qr_url)
+    stub_public_fields(nfce_qr_url, amount_cents: 5500, payee: "Padaria QR", document_on: Date.new(2026, 8, 7))
+
+    doc = SupportingDocument.identify(organization: organization, photo: photo_jpg("qr-publico.jpg"))
+
+    expect(doc.fields_origin).to eq(SupportingDocument::ORIGIN_NFC_E_PUBLIC)
+    expect(doc.amount_cents).to eq(5500)
+    expect(VisionDocumentReader.current.call_count).to eq(0)
+  end
+
+  it "falls back to VisionDocumentReader when local PhotoFields returns an incomplete triple (criterion 2)" do
+    stub_photo_fields("incompleto.jpg", amount_cents: 1200, document_on: nil, payee: nil)
+    stub_vision_fields(
+      "incompleto.jpg",
+      kind: "recibo",
+      amount_cents: 4200,
+      document_on: Date.new(2026, 8, 16),
+      payee: "Oficina Silva"
+    )
+
+    doc = SupportingDocument.identify(organization: organization, photo: photo_jpg("incompleto.jpg"))
+
+    expect(VisionDocumentReader.current.call_count).to eq(1)
+    expect(doc.amount_cents).to eq(4200)
+    expect(doc.document_on).to eq(Date.new(2026, 8, 16))
+    expect(doc.payee).to eq("Oficina Silva")
+    expect(doc.fields_origin).to eq(SupportingDocument::ORIGIN_PHOTO)
+  end
+
+  it "escalates vision-extracted chave to SefazConsulta::Resumo and locks (criterion 4)" do
+    install_certificate(organization)
+    stub_vision_fields(
+      "vision-resumo.jpg",
+      kind: "nota_fiscal",
+      amount_cents: 1000,
+      document_on: Date.new(2026, 8, 1),
+      payee: "Provisorio",
+      chave: nfce_chave
+    )
+    SefazConsulta.current.set(
+      nfce_chave,
+      SefazConsulta::Resumo.new(amount_cents: 23450, payee: "Fiscal Resumo", document_on: Date.new(2026, 8, 14))
+    )
+
+    doc = SupportingDocument.identify(organization: organization, photo: photo_jpg("vision-resumo.jpg"))
+
+    expect(doc.fields_locked?).to be(true)
+    expect(doc.fields_origin).to eq(SupportingDocument::ORIGIN_IDENTIFIED)
+    expect(doc.amount_cents).to eq(23450)
+    expect(doc.payee).to eq("Fiscal Resumo")
+  end
+
+  it "keeps vision fields editable when org has a certificate and SEFAZ returns Error (criterion 4)" do
+    install_certificate(organization)
+    stub_vision_fields(
+      "sefaz-erro.jpg",
+      kind: "nota_fiscal",
+      amount_cents: 7800,
+      document_on: Date.new(2026, 8, 15),
+      payee: "Loja Fallback",
+      chave: nfce_chave
+    )
+    SefazConsulta.current.set(nfce_chave, SefazConsulta::Error.new)
+
+    doc = SupportingDocument.identify(organization: organization, photo: photo_jpg("sefaz-erro.jpg"))
+
+    expect(doc.fields_locked?).to be(false)
+    expect(doc.fields_origin).to eq(SupportingDocument::ORIGIN_PHOTO)
+    expect(doc.chave).to eq(nfce_chave)
+    expect(doc.amount_cents).to eq(7800)
+    expect(doc.payee).to eq("Loja Fallback")
+  end
+
+  it "does not auto-fill or auto-save missing required fields via vision on non-preview insert" do
+    stub_vision_fields(
+      "sem-revisao.jpg",
+      kind: "recibo",
+      amount_cents: 9900,
+      document_on: Date.new(2026, 8, 22),
+      payee: "Sem Revisao"
+    )
+
+    doc = SupportingDocument.insert(
+      organization: organization,
+      account: account,
+      kind: "recibo",
+      amount: "",
+      date: "2026-08-22",
+      payee: "Operador",
+      photo: photo_jpg("sem-revisao.jpg")
+    )
+
+    expect(VisionDocumentReader.current.call_count).to eq(0)
+    expect(doc.persisted?).to be(false)
+    expect(doc.errors[:base]).to include(SupportingDocument::MISSING_FIELDS)
+  end
 end

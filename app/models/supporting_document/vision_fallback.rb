@@ -116,10 +116,11 @@ class SupportingDocument
       next_on:,
       next_payee:
     )
+      return false unless preview_only
       return false if skip_photo_extract || persisted? || extract_source.nil?
       return false if identified_delivered || public_fields.present? || photo_fields.present? || recibo_fields.present?
 
-      preview_only || next_cents.nil? || next_cents == 0 || next_on.nil? || next_payee.blank?
+      true
     end
 
     def read_vision_safely(extract_source)

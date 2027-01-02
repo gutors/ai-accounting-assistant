@@ -102,9 +102,9 @@ module VisionDocumentReader
       end
 
       parse_response(response.body)
-    rescue Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, SocketError,
-      SystemCallError, OpenSSL::SSL::SSLError, JSON::ParserError,
-      URI::InvalidURIError, IOError => e
+    rescue Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, Net::ProtocolError,
+      SocketError, SystemCallError, OpenSSL::SSL::SSLError, JSON::ParserError,
+      URI::InvalidURIError, ArgumentError, IOError => e
       Rails.logger.info("vision_document_reader error=#{e.class}")
       Miss.new
     end
@@ -116,7 +116,7 @@ module VisionDocumentReader
 
       ext = File.extname(filename.to_s).downcase
       if ext == ".pdf" || PhotoPdf.pdf?(bytes)
-        pages = Array(PhotoPdf.png_pages(bytes)).first(MAX_PDF_PAGES)
+        pages = Array(PhotoPdf.png_pages(bytes, max_pages: MAX_PDF_PAGES)).first(MAX_PDF_PAGES)
         pages.map { |png| { mime: "image/png", bytes: png } }
       else
         mime = MIME_BY_EXT[ext] || sniff_mime(bytes)
@@ -139,6 +139,7 @@ module VisionDocumentReader
     def post_request(api_key:, images:)
       base_url = ENV["AI_VISION_BASE_URL"].to_s.strip.presence || DEFAULT_BASE_URL
       uri = URI.parse("#{base_url.chomp('/')}/chat/completions")
+      raise URI::InvalidURIError, "base URL must be HTTP(S)" unless uri.is_a?(URI::HTTP) && uri.host.present?
       model = ENV["AI_VISION_MODEL"].to_s.strip.presence || DEFAULT_MODEL
       timeout = resolved_timeout
 
@@ -184,7 +185,12 @@ module VisionDocumentReader
 
     def parse_response(body)
       envelope = JSON.parse(body.to_s)
-      raw_content = envelope.dig("choices", 0, "message", "content")
+      return Miss.new unless envelope.is_a?(Hash)
+
+      choices = envelope["choices"]
+      return Miss.new unless choices.is_a?(Array) && choices.first.is_a?(Hash)
+
+      raw_content = choices.first.dig("message", "content")
       return Miss.new unless raw_content.is_a?(String)
 
       cleaned = raw_content.strip.gsub(/\A```(?:json)?\s*|\s*```\z/i, "")

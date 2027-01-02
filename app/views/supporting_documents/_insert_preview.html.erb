@@ -17,7 +17,7 @@
     <p class="text-meta text-ink-soft" data-document-identify-target="proofFile"><%= loaded ? "#{identification.intake_arquivo} · #{identification.intake_filename}" : "" %></p>
     <% if loaded %>
       <p class="font-semibold"><%= identification.payee.presence || (identification.recibo? ? "Recibo" : "") %></p>
-      <p class="text-meta text-ink-soft"><%= identification.recibo? ? "Foto · sem leitura nesta versão" : identification.intake_arquivo %></p>
+      <p class="text-meta text-ink-soft"><%= identification.intake_arquivo %></p>
       <% if identification.amount_cents.to_i.positive? %>
         <p class="text-right font-medium tabular-nums"><%= format_reais(identification.amount_cents) %></p>
       <% end %>

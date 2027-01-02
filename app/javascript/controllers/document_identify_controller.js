@@ -93,7 +93,8 @@ export default class extends Controller {
     const amount = this.element.querySelector("#amount")
     const date = this.element.querySelector("#date")
     const payee = this.element.querySelector("#payee")
-    this.submitTarget.disabled = !(amount && amount.value && date && date.value && payee && payee.value)
+    const hasAmount = !!(amount && /[1-9]/.test(amount.value))
+    this.submitTarget.disabled = !(hasAmount && date && date.value && payee && payee.value)
   }
 
   renderIdentifyStream(body, file) {

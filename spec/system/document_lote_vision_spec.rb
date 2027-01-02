@@ -28,6 +28,11 @@ RSpec.describe "Document lote vision preview and kind switch", type: :system do
     expect(find("[data-lote-id]", text: "cheio.jpg")).to have_css("[data-lote-status]", text: "Pronto")
     expect(find("[data-lote-id]", text: "parcial.jpg")).to have_css("[data-lote-status]", text: "Digitar")
 
+    find("[data-lote-id]", text: "parcial.jpg").click
+    expect(page).to have_css("[data-origin=amount]", text: "Lido da foto")
+    expect(page).to have_css("[data-origin=date]", text: "Lido da foto")
+    expect(page).to have_css("[data-origin=payee]", text: "Digitado")
+
     find("[data-lote-id]", text: "cheio.jpg").click
     %w[amount date payee].each do |field|
       expect(page).to have_css("[data-origin=#{field}]", text: "Lido da foto")

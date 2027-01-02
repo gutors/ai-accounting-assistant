@@ -46,6 +46,8 @@ RSpec.describe "Supporting documents vision preview and batch save", type: :requ
       expect(doc.at_css("##{field}")["disabled"]).to be_nil
     end
     expect(doc.at_css('input[type="submit"][value="Incluir documento"]')["disabled"]).to be_nil
+    expect(doc.text).not_to include("sem leitura nesta versão")
+    expect(doc.at_css('[data-document-identify-target="chaveWrap"]')["class"]).to eq("hidden")
   end
 
   it "POST identify renders partial vision fields with submit disabled until completed (criterion 7)" do
@@ -66,6 +68,8 @@ RSpec.describe "Supporting documents vision preview and batch save", type: :requ
     expect(doc.at_css("#date")["value"]).to eq("2026-08-18")
     expect(doc.at_css("#payee")["value"].to_s).to eq("")
     expect(origin_copy(doc, "amount")).to eq("Lido da foto")
+    expect(origin_copy(doc, "date")).to eq("Lido da foto")
+    expect(origin_copy(doc, "payee")).to eq("Digitado")
     expect(doc.at_css('input[type="submit"][value="Incluir documento"]')["disabled"]).to be_present
   end
 
@@ -199,5 +203,37 @@ RSpec.describe "Supporting documents vision preview and batch save", type: :requ
       "origin" => "Lido da foto",
       "locked" => false
     )
+  end
+
+  it "POST supporting_documents rejects missing required fields with 422 and allows manual 302 when vision fails" do
+    _account, organization = signed_in
+    stub_vision_fields(
+      "sem-valor.jpg",
+      kind: "recibo",
+      amount_cents: 9900,
+      document_on: Date.new(2026, 8, 22),
+      payee: "Auto"
+    )
+
+    post "/supporting_documents", params: {
+      kind: "recibo",
+      amount: "",
+      date: "2026-08-22",
+      payee: "Operador",
+      photo: photo_jpg("sem-valor.jpg")
+    }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(organization.supporting_documents.count).to eq(0)
+
+    VisionDocumentReader.current.fail_with("manual.jpg", Timeout::Error.new("timeout"))
+    post "/supporting_documents", params: {
+      kind: "recibo",
+      amount: "52,00",
+      date: "2026-08-23",
+      payee: "Manual Ok",
+      photo: photo_jpg("manual.jpg")
+    }
+    expect(response).to have_http_status(:found)
+    expect(organization.supporting_documents.find_by!(payee: "Manual Ok").amount_cents).to eq(5200)
   end
 end

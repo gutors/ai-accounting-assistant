@@ -36,7 +36,7 @@ module PhotoPdf
       ""
     end
 
-    def png_pages(bytes)
+    def png_pages(bytes, max_pages: nil)
       return unless pdf?(bytes)
       return [] if bytes.blank?
 
@@ -44,7 +44,9 @@ module PhotoPdf
         input = File.join(dir, "input.pdf")
         prefix = File.join(dir, "page")
         File.binwrite(input, bytes)
-        _out, _err, status = Open3.capture3(binary, "-png", "-r", "150", input, prefix)
+        args = [ "-png", "-r", "150" ]
+        args.push("-f", "1", "-l", max_pages.to_s) if max_pages.is_a?(Integer) && max_pages.positive?
+        _out, _err, status = Open3.capture3(binary, *args, input, prefix)
         return [] unless status.success?
 
         Dir.glob(File.join(dir, "page-*.png")).sort_by { |path|
