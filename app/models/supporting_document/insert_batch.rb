@@ -34,6 +34,7 @@ class SupportingDocument
           photo: photo,
           xml: xml,
           chave: item[:chave],
+          triage_status: item[:triage_status],
           skip_photo_extract: true
         )
         return [ [], doc.errors[:base].first ] unless doc.errors.empty?

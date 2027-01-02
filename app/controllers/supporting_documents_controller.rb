@@ -55,7 +55,8 @@ class SupportingDocumentsController < ApplicationController
       context_caption: params[:context_caption],
       photo: photo,
       xml: xml,
-      chave: params[:chave]
+      chave: params[:chave],
+      triage_status: params[:triage_status]
     )
 
     if document.errors.empty?

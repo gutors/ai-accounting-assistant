@@ -192,6 +192,7 @@ export default class extends Controller {
       observation: "",
       origin: "",
       locked: false,
+      triageStatus: "document",
       error: ""
     }
     this.items.push(item)
@@ -268,6 +269,7 @@ export default class extends Controller {
     item.chave = row.chave || ""
     item.origin = row.origin || "Digitado"
     item.locked = !!row.locked
+    item.triageStatus = row.triage_status || "document"
     item.status = this.ready(item) ? "pronto" : "digitar"
   }
 
@@ -553,6 +555,7 @@ export default class extends Controller {
     if (item.contextCaption) data.append("documents[][context_caption]", item.contextCaption)
     if (item.observation) data.append("documents[][observation]", item.observation)
     if (item.kind === "nota_fiscal" && item.chave) data.append("documents[][chave]", item.chave)
+    if (item.triageStatus) data.append("documents[][triage_status]", item.triageStatus)
   }
 
   notice(message) {

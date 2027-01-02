@@ -14,8 +14,6 @@ module VisionDocumentReader
   DEFAULT_BASE_URL = "https://api.openai.com/v1"
   DEFAULT_MODEL = "gpt-4o-mini"
   DEFAULT_TIMEOUT_SECONDS = 15
-  MIN_TIMEOUT_SECONDS = 1
-  MAX_TIMEOUT_SECONDS = 60
   MAX_PDF_PAGES = 2
 
   PROMPT = <<~TEXT.freeze

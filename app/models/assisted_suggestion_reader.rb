@@ -23,8 +23,6 @@ module AssistedSuggestionReader
   DEFAULT_BASE_URL = "https://api.openai.com/v1"
   DEFAULT_MODEL = "gpt-4o-mini"
   DEFAULT_TIMEOUT_SECONDS = 20
-  MIN_TIMEOUT_SECONDS = 1
-  MAX_TIMEOUT_SECONDS = 60
 
   PROMPT = <<~TEXT.freeze
     Você analisa pagamentos pendentes e documentos de suporte residuais de um fechamento mensal de ONG brasileira.

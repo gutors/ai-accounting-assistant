@@ -50,7 +50,8 @@ class SupportingDocument
           payee: doc.payee.to_s,
           chave: doc.chave.to_s,
           origin: doc.origin_stamp,
-          locked: doc.fields_locked?
+          locked: doc.fields_locked?,
+          triage_status: doc.triage_status
         }
       end
     end

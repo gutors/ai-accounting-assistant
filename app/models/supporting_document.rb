@@ -89,7 +89,8 @@ class SupportingDocument < ApplicationRecord
     intake_channel: CHANNEL_WEB,
     photo: nil,
     xml: nil,
-    chave: nil
+    chave: nil,
+    triage_status: nil
   )
     new(organization: organization, account: account).tap do |doc|
       doc.submit(
@@ -102,7 +103,8 @@ class SupportingDocument < ApplicationRecord
         intake_channel: intake_channel,
         photo: photo,
         xml: xml,
-        chave: chave
+        chave: chave,
+        triage_status: triage_status
       )
     end
   end
@@ -470,6 +472,13 @@ class SupportingDocument < ApplicationRecord
       next_kind, recibo_fields, incoming_xml, parsed_nfe, identified_xml, identified_resumo, public_fields, photo_fields,
       vision_used: vision_used
     )
+    next_triage_status = if [ ORIGIN_UPLOADED_XML, ORIGIN_IDENTIFIED ].include?(next_origin)
+      "document"
+    elsif TRIAGE_STATUSES.include?(attrs[:triage_status].to_s)
+      attrs[:triage_status].to_s
+    else
+      triage_status
+    end
     next_chave = nil if next_kind == "recibo"
     confirm_pending = false if next_kind == "recibo"
 
@@ -488,6 +497,7 @@ class SupportingDocument < ApplicationRecord
       xml: incoming_xml,
       chave: next_chave,
       fields_origin: next_origin,
+      triage_status: next_triage_status,
       identified_xml: identified_xml,
       sefaz_confirm_pending: confirm_pending
     )
@@ -533,6 +543,7 @@ class SupportingDocument < ApplicationRecord
     fields_origin:,
     context_caption: self.context_caption,
     intake_channel: self.intake_channel,
+    triage_status: self.triage_status,
     identified_xml: nil,
     sefaz_confirm_pending: false
   )
@@ -546,6 +557,7 @@ class SupportingDocument < ApplicationRecord
       intake_channel:,
       chave:,
       fields_origin:,
+      triage_status:,
       sefaz_confirm_pending:
     )
     return if preview_only
@@ -584,6 +596,7 @@ class SupportingDocument < ApplicationRecord
     intake_channel:,
     chave:,
     fields_origin:,
+    triage_status:,
     sefaz_confirm_pending:
   )
     self.kind = kind
@@ -595,6 +608,7 @@ class SupportingDocument < ApplicationRecord
     self.intake_channel = intake_channel
     self.chave = chave
     self.fields_origin = fields_origin
+    self.triage_status = triage_status
     self.sefaz_confirm_pending = sefaz_confirm_pending
   end
 

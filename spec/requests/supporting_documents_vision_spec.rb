@@ -236,4 +236,89 @@ RSpec.describe "Supporting documents vision preview and batch save", type: :requ
     expect(response).to have_http_status(:found)
     expect(organization.supporting_documents.find_by!(payee: "Manual Ok").amount_cents).to eq(5200)
   end
+
+  it "POST identify emits hidden triage_status pix_proof and POST create persists it (F1)" do
+    _account, organization = signed_in
+    stub_vision_fields(
+      "pix-unico.jpg",
+      kind: "recibo",
+      amount_cents: 15000,
+      document_on: Date.new(2026, 8, 24),
+      payee: "Pix Favorecido",
+      pix_proof: true
+    )
+
+    post "/supporting_documents/identify", params: { file: photo_jpg("pix-unico.jpg") }, headers: turbo_stream_accept
+
+    expect(response).to have_http_status(:ok)
+    doc = identify_stream_doc(response.body)
+    expect(doc.at_css('input[type=hidden][name=triage_status]')["value"]).to eq("pix_proof")
+
+    post "/supporting_documents", params: {
+      kind: "recibo",
+      amount: "150,00",
+      date: "2026-08-24",
+      payee: "Pix Favorecido",
+      triage_status: "pix_proof",
+      photo: photo_jpg("pix-unico.jpg")
+    }
+
+    expect(response).to have_http_status(:found)
+    saved = organization.supporting_documents.find_by!(payee: "Pix Favorecido")
+    expect(saved.triage_status).to eq("pix_proof")
+  end
+
+  it "POST identify_batch returns triage_status and POST batch persists pix_proof per item (F1)" do
+    _account, organization = signed_in
+    stub_vision_fields(
+      "pix-lote.jpg",
+      kind: "recibo",
+      amount_cents: 7500,
+      document_on: Date.new(2026, 8, 25),
+      payee: "Pix Lote",
+      pix_proof: true
+    )
+    stub_vision_fields(
+      "doc-normal.jpg",
+      kind: "recibo",
+      amount_cents: 9500,
+      document_on: Date.new(2026, 8, 26),
+      payee: "Doc Normal",
+      pix_proof: false
+    )
+
+    post "/supporting_documents/identify_batch", params: {
+      files: [ photo_jpg("pix-lote.jpg"), photo_jpg("doc-normal.jpg") ]
+    }
+
+    expect(response).to have_http_status(:ok)
+    items = response.parsed_body.fetch("items")
+    expect(items[0]).to include("filename" => "pix-lote.jpg", "triage_status" => "pix_proof")
+    expect(items[1]).to include("filename" => "doc-normal.jpg", "triage_status" => "document")
+
+    post "/supporting_documents/batch", params: {
+      documents: [
+        {
+          file: photo_jpg("pix-lote.jpg"),
+          kind: "recibo",
+          amount: "75,00",
+          date: "2026-08-25",
+          payee: "Pix Lote",
+          triage_status: "pix_proof"
+        },
+        {
+          file: photo_jpg("doc-normal.jpg"),
+          kind: "recibo",
+          amount: "95,00",
+          date: "2026-08-26",
+          payee: "Doc Normal",
+          triage_status: "document"
+        }
+      ]
+    }
+
+    expect(response).to have_http_status(:found)
+    expect(organization.supporting_documents.find_by!(payee: "Pix Lote").triage_status).to eq("pix_proof")
+    expect(organization.supporting_documents.find_by!(payee: "Doc Normal").triage_status).to eq("document")
+  end
 end

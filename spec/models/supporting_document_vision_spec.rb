@@ -287,4 +287,49 @@ RSpec.describe "SupportingDocument vision fallback", type: :model do
 
     expect(doc.pix_proof?).to be(true)
   end
+
+  it "persists valid triage_status on insert and ignores invalid triage_status (F1)" do
+    pix_doc = SupportingDocument.insert(
+      organization: organization,
+      account: account,
+      kind: "recibo",
+      amount: "120,00",
+      date: "2026-08-22",
+      payee: "Transferência Pix",
+      photo: photo_jpg("pix-insert.jpg"),
+      triage_status: "pix_proof"
+    )
+    expect(pix_doc.errors).to be_empty
+    expect(pix_doc.reload.triage_status).to eq("pix_proof")
+
+    fallback_doc = SupportingDocument.insert(
+      organization: organization,
+      account: account,
+      kind: "recibo",
+      amount: "80,00",
+      date: "2026-08-23",
+      payee: "Status Inválido",
+      photo: photo_jpg("invalid-triage.jpg"),
+      triage_status: "bogus"
+    )
+    expect(fallback_doc.errors).to be_empty
+    expect(fallback_doc.reload.triage_status).to eq("document")
+  end
+
+  it "forces triage_status document for authorized XML even if pix_proof is passed (F1)" do
+    doc = SupportingDocument.insert(
+      organization: organization,
+      account: account,
+      kind: "nota_fiscal",
+      amount: "100,00",
+      date: "2026-08-22",
+      payee: "Loja XML",
+      xml: authorized_xml("nfe-triage.xml"),
+      triage_status: "pix_proof"
+    )
+
+    expect(doc.errors).to be_empty
+    expect(doc.fields_origin).to eq(SupportingDocument::ORIGIN_UPLOADED_XML)
+    expect(doc.reload.triage_status).to eq("document")
+  end
 end
