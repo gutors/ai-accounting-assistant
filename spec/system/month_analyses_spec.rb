@@ -56,6 +56,27 @@ RSpec.describe "Month analyses 3-block UI flow", type: :system do
     expect(page).to have_content("Faltando documento")
     expect(page).to have_content("Comprovantes de transferência/Pix (triagem)")
 
+    [ [ 1280, 900 ], [ 390, 844 ] ].each do |width, height|
+      page.current_window.resize_to(width, height)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to eq(true)
+    end
+    page.current_window.resize_to(1280, 900)
+
+    visit "/months/2026-08"
+    [ [ 1280, 900 ], [ 390, 844 ] ].each do |width, height|
+      page.current_window.resize_to(width, height)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to eq(true)
+    end
+
+    visit "/supporting_documents"
+    expect(page).to have_css("[data-sem-mes-pix]", text: "Comprovante Pix Banco")
+    [ [ 1280, 900 ], [ 390, 844 ] ].each do |width, height|
+      page.current_window.resize_to(width, height)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to eq(true)
+    end
+    page.current_window.resize_to(1280, 900)
+
+    visit "/months/2026-08/analysis"
     click_button "Confirmar todos os prontos (1)"
     expect(p_ready.reload.missing_document?).to be(false)
     expect(p_less.reload.missing_document?).to be(true)

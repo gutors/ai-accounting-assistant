@@ -178,4 +178,31 @@ RSpec.describe "Month analyses HTTP and 3-block review", type: :request do
       expect(response.body).to include(Month::CLOSED)
     end
   end
+
+  it "separates pix_proof documents into triage subsection on Sem mês (criterion 12)" do
+    signed_in
+    fiscal_doc = plant_doc(payee: "Padaria Fiscal", amount: "150,00")
+    pix_doc = plant_doc(payee: "Pix Comprovante", amount: "80,00", triage_status: "pix_proof")
+
+    get "/supporting_documents"
+    expect(response).to have_http_status(:ok)
+    html = Nokogiri::HTML5.parse(response.body)
+    main_ids = html.css('[data-row="document"]').map { |row| row["data-document-id"] }
+    pix_ids = html.css('[data-sem-mes-pix] [data-row="pix-proof"]').map { |row| row["data-document-id"] }
+    expect(main_ids).to eq([ fiscal_doc.id.to_s ])
+    expect(pix_ids).to eq([ pix_doc.id.to_s ])
+    expect(html.at_css("[data-sem-mes-pix]").text).to include("Resgatar para documentos")
+    expect(html.at_css("[data-sem-mes-pix]").text).to include("Excluir")
+
+    patch "/supporting_documents/#{pix_doc.id}/triage", params: {
+      triage_status: "document",
+      return_to: "/supporting_documents"
+    }
+    expect(response).to redirect_to("/supporting_documents")
+    get "/supporting_documents"
+    html = Nokogiri::HTML5.parse(response.body)
+    expect(html.at_css("[data-sem-mes-pix]")).to be_nil
+    expect(html.css('[data-row="document"]').map { |row| row["data-document-id"] })
+      .to contain_exactly(fiscal_doc.id.to_s, pix_doc.id.to_s)
+  end
 end
