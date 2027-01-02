@@ -65,6 +65,11 @@ RSpec.describe "Assisted suggestions workspace interaction", type: :system do
 
     expect(page).to have_css("[data-suggestion-reason]", text: "Marketplace corresponde à Loja Real")
     expect(find("#observation_match").value).to eq("Sinal de R$ 50,00 pago por fora")
+    [ [ 1280, 900 ], [ 390, 844 ] ].each do |width, height|
+      page.current_window.resize_to(width, height)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to eq(true)
+    end
+    page.current_window.resize_to(1280, 900)
     find("#observation_match").set("Sinal de R$ 50,00 confirmado")
     click_button "Confirmar casamento"
 
@@ -73,6 +78,10 @@ RSpec.describe "Assisted suggestions workspace interaction", type: :system do
 
     expect(page).to have_css("[data-exception-suggestion]", text: "Estacionamento")
     expect(page).to have_css("[data-exception-suggestion]", text: "Aluguel de vaga recorrente")
+    [ [ 1280, 900 ], [ 390, 844 ] ].each do |width, height|
+      page.current_window.resize_to(width, height)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to eq(true)
+    end
     click_button "Preencher exceção"
 
     expect(p_exc.reload.missing_document?).to be(true)

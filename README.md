@@ -115,6 +115,10 @@ Required for local login: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 | `AI_VISION_BASE_URL` | Optional base URL for the OpenAI-compatible vision endpoint (`https://api.openai.com/v1` when empty) |
 | `AI_VISION_MODEL` | Optional vision model name (`gpt-4o-mini` when empty) |
 | `AI_VISION_TIMEOUT_SECONDS` | Optional HTTP timeout in seconds, clamped to `1..60` (`15` when empty) |
+| `AI_API_KEY` | Optional. Enables OpenAI-compatible residual match/exception suggestions (falls back to `AI_VISION_API_KEY`); when unset, matching stays deterministic-only |
+| `AI_BASE_URL` | Optional base URL for the OpenAI-compatible suggestions endpoint (falls back to `AI_VISION_BASE_URL`, then `https://api.openai.com/v1`) |
+| `AI_SUGGESTION_MODEL` | Optional model name for residual suggestions (falls back to `AI_VISION_MODEL`, then `gpt-4o-mini`) |
+| `AI_SUGGESTION_TIMEOUT_SECONDS` | Optional HTTP timeout in seconds, clamped to `1..60` (falls back to `AI_VISION_TIMEOUT_SECONDS`, then `20`) |
 | `ORGANIZATION_NAME`, `COORDINATOR_EMAIL` | Only for `coordinator:bootstrap` |
 
 A nota photo uses the `tesseract` binary on `PATH`, with languages `por` and `eng`. Without it, the read comes back empty and the chave stays typed.

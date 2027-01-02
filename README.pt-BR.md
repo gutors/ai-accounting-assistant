@@ -115,6 +115,10 @@ Obrigatórias para o login local: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
 | `AI_VISION_BASE_URL` | Opcional. URL base do endpoint de visão compatível com OpenAI (`https://api.openai.com/v1` quando vazia) |
 | `AI_VISION_MODEL` | Opcional. Nome do modelo de visão (`gpt-4o-mini` quando vazia) |
 | `AI_VISION_TIMEOUT_SECONDS` | Opcional. Timeout HTTP em segundos, limitado a `1..60` (`15` quando vazia) |
+| `AI_API_KEY` | Opcional. Ativa sugestões residuais de casamento e exceção compatíveis com OpenAI (usa `AI_VISION_API_KEY` como fallback); sem ela, o mês segue apenas com o motor determinístico |
+| `AI_BASE_URL` | Opcional. URL base do endpoint de sugestões compatível com OpenAI (usa `AI_VISION_BASE_URL` como fallback e depois `https://api.openai.com/v1`) |
+| `AI_SUGGESTION_MODEL` | Opcional. Nome do modelo para sugestões residuais (usa `AI_VISION_MODEL` como fallback e depois `gpt-4o-mini`) |
+| `AI_SUGGESTION_TIMEOUT_SECONDS` | Opcional. Timeout HTTP em segundos, limitado a `1..60` (usa `AI_VISION_TIMEOUT_SECONDS` como fallback e depois `20`) |
 | `ORGANIZATION_NAME`, `COORDINATOR_EMAIL` | Só no `coordinator:bootstrap` |
 
 A foto da nota usa o binário `tesseract` no `PATH`, com os idiomas `por` e `eng`. Sem ele, a leitura volta vazia e a chave continua digitada.
