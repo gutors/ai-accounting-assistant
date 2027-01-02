@@ -1,14 +1,20 @@
 class AssistedSuggestion < ApplicationRecord
   TYPES = %w[match exception].freeze
+  CONFIDENCES = %w[high attention].freeze
   BASE_EXCEPTION_KINDS = %w[bank_fee accountant_fee].freeze
   REASON_MAX = 240
   DRAFT_OBSERVATION_MAX = 2000
-  RefreshOutcome = Data.define(:status, :match_count, :exception_count)
+  RefreshOutcome = Data.define(:status, :match_count, :exception_count, :pix_proof_document_ids) do
+    def initialize(status:, match_count:, exception_count:, pix_proof_document_ids: [])
+      super
+    end
+  end
 
   belongs_to :month
   belongs_to :extra_exception_kind, optional: true
 
   validates :suggestion_type, inclusion: { in: TYPES }
+  validates :confidence, inclusion: { in: CONFIDENCES }
   validates :reason, presence: true, length: { maximum: REASON_MAX }
 
   def self.refresh_for(month)
@@ -53,7 +59,8 @@ class AssistedSuggestion < ApplicationRecord
       return RefreshOutcome.new(status: :unavailable, match_count: 0, exception_count: 0) unless result.is_a?(AssistedSuggestionReader::Result)
 
       sanitized = sanitize_result(result, residual_payments, residual_docs, active_extras)
-      persist(sanitized)
+      pix_ids = sanitize_pix_ids(result.pix_proof_document_ids, residual_docs)
+      persist(sanitized, pix_proof_document_ids: pix_ids)
     end
 
     private
@@ -190,7 +197,8 @@ class AssistedSuggestion < ApplicationRecord
         exception_kind: nil,
         extra_exception_kind_id: nil,
         reason: reason,
-        draft_observation: draft
+        draft_observation: draft,
+        confidence: clean_confidence(proposal.confidence)
       }
     end
 
@@ -220,7 +228,8 @@ class AssistedSuggestion < ApplicationRecord
         exception_kind: extra_id ? nil : kind,
         extra_exception_kind_id: extra_id,
         reason: reason,
-        draft_observation: nil
+        draft_observation: nil,
+        confidence: clean_confidence(proposal.confidence)
       }
     end
 
@@ -236,12 +245,21 @@ class AssistedSuggestion < ApplicationRecord
       trimmed.slice(0, REASON_MAX) if trimmed.present?
     end
 
+    def clean_confidence(value)
+      CONFIDENCES.include?(value) ? value : "attention"
+    end
+
+    def sanitize_pix_ids(raw_ids, residual_docs)
+      allowed = residual_docs.map(&:id).to_set
+      Array(raw_ids).filter_map { |id| id if id.is_a?(Integer) && allowed.include?(id) }.uniq
+    end
+
     def clean_draft(value)
       trimmed = value.to_s.strip
       trimmed.slice(0, DRAFT_OBSERVATION_MAX) if trimmed.present?
     end
 
-    def persist(rows)
+    def persist(rows, pix_proof_document_ids: [])
       match_count = rows.count { |row| row[:suggestion_type] == "match" }
       exception_count = rows.count { |row| row[:suggestion_type] == "exception" }
 
@@ -252,7 +270,12 @@ class AssistedSuggestion < ApplicationRecord
         end
       end
 
-      RefreshOutcome.new(status: :updated, match_count: match_count, exception_count: exception_count)
+      RefreshOutcome.new(
+        status: :updated,
+        match_count: match_count,
+        exception_count: exception_count,
+        pix_proof_document_ids: pix_proof_document_ids
+      )
     end
   end
 
@@ -355,7 +378,8 @@ class AssistedSuggestion < ApplicationRecord
         rank: :assisted,
         reason: record.reason,
         draft_observation: draft,
-        assisted: true
+        assisted: true,
+        confidence: record.confidence
       )
     end
 
@@ -373,7 +397,8 @@ class AssistedSuggestion < ApplicationRecord
           extra_exception_kind_id: extra.id,
           label: extra.name,
           reason: record.reason,
-          assisted: true
+          assisted: true,
+          confidence: record.confidence
         )
       elsif record.exception_kind == "bank_fee" && @organization.bank_fee_exception_active?
         ExceptionSuggestion.new(
@@ -381,7 +406,8 @@ class AssistedSuggestion < ApplicationRecord
           kind: "bank_fee",
           label: "Tarifa bancária",
           reason: record.reason,
-          assisted: true
+          assisted: true,
+          confidence: record.confidence
         )
       elsif record.exception_kind == "accountant_fee" && @organization.accountant_fee_exception_active?
         ExceptionSuggestion.new(
@@ -389,7 +415,8 @@ class AssistedSuggestion < ApplicationRecord
           kind: "accountant_fee",
           label: "Honorário do contador",
           reason: record.reason,
-          assisted: true
+          assisted: true,
+          confidence: record.confidence
         )
       end
     end

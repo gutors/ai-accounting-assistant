@@ -36,13 +36,22 @@ class SupportingDocument < ApplicationRecord
   has_one_attached :photo
   has_one_attached :xml
 
+  TRIAGE_STATUSES = %w[document pix_proof].freeze
+
   enum :kind, { nota_fiscal: "nota_fiscal", recibo: "recibo" }, validate: true
   validates :intake_channel, inclusion: { in: ->(_) { INTAKE_CHANNELS } }
+  validates :triage_status, inclusion: { in: TRIAGE_STATUSES }
 
   attr_accessor :preview_only, :defer_persist, :intake_filename, :intake_arquivo
 
   scope :listed, -> { with_attached_photo.with_attached_xml.order(document_on: :desc, id: :desc) }
   scope :unmatched, -> { where(match_id: nil) }
+  scope :fiscal_documents, -> { where(triage_status: "document") }
+  scope :pix_proofs, -> { where(triage_status: "pix_proof") }
+
+  def pix_proof?
+    triage_status == "pix_proof"
+  end
 
   IDENTIFY_THREADS_DEFAULT = 4
   IDENTIFY_THREADS_MIN = 1

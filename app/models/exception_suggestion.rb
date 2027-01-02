@@ -5,15 +5,16 @@ class ExceptionSuggestion
     "accountant_fee" => "Honorário do contador"
   }.freeze
 
-  attr_reader :payment, :kind, :extra_exception_kind_id, :label, :reason
+  attr_reader :payment, :kind, :extra_exception_kind_id, :label, :reason, :confidence
 
-  def initialize(payment:, kind: KIND, extra_exception_kind_id: nil, label: nil, reason: nil, assisted: false)
+  def initialize(payment:, kind: KIND, extra_exception_kind_id: nil, label: nil, reason: nil, assisted: false, confidence: nil)
     @payment = payment
     @kind = kind
     @extra_exception_kind_id = extra_exception_kind_id
     @label = label.presence || BASE_LABELS[kind.to_s]
     @reason = reason
     @assisted = assisted
+    @confidence = confidence
   end
 
   def assisted?

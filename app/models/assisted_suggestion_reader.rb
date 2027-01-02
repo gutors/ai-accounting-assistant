@@ -3,9 +3,21 @@ require "net/http"
 require "uri"
 
 module AssistedSuggestionReader
-  MatchProposal = Data.define(:payment_ids, :supporting_document_ids, :reason, :draft_observation)
-  ExceptionProposal = Data.define(:payment_id, :exception_kind, :extra_exception_kind_id, :reason)
-  Result = Data.define(:matches, :exceptions)
+  MatchProposal = Data.define(:payment_ids, :supporting_document_ids, :reason, :draft_observation, :confidence) do
+    def initialize(payment_ids:, supporting_document_ids:, reason:, draft_observation:, confidence: "attention")
+      super
+    end
+  end
+  ExceptionProposal = Data.define(:payment_id, :exception_kind, :extra_exception_kind_id, :reason, :confidence) do
+    def initialize(payment_id:, exception_kind:, extra_exception_kind_id:, reason:, confidence: "attention")
+      super
+    end
+  end
+  Result = Data.define(:matches, :exceptions, :pix_proof_document_ids) do
+    def initialize(matches:, exceptions:, pix_proof_document_ids: [])
+      super
+    end
+  end
   Unavailable = Data.define
 
   DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -16,14 +28,16 @@ module AssistedSuggestionReader
 
   PROMPT = <<~TEXT.freeze
     Você analisa pagamentos pendentes e documentos de suporte residuais de um fechamento mensal de ONG brasileira.
-    Responda SOMENTE com um objeto JSON com as chaves "matches" e "exceptions":
-    - "matches": lista de objetos { "payment_ids": [int], "supporting_document_ids": [int], "reason": "motivo curto e objetivo", "draft_observation": "texto opcional ou null" }.
+    Responda SOMENTE com um objeto JSON com as chaves "matches", "exceptions" e "pix_proof_document_ids":
+    - "matches": lista de objetos { "payment_ids": [int], "supporting_document_ids": [int], "reason": "motivo curto e objetivo", "draft_observation": "texto opcional ou null", "confidence": "high" | "attention" }.
       Use apenas formas válidas: 1 pagamento para 1..N documentos, ou N pagamentos para 1 documento.
+      Use "confidence": "high" apenas quando valor, data e contexto forem claramente coerentes e sem divergência; caso contrário use "attention".
       Nunca repita o mesmo payment_id ou supporting_document_id em duas propostas.
       Considere razão social vs nome fantasia/abreviação, proximidade de data e context_caption.
       Preencha draft_observation apenas quando a soma dos documentos for menor que a soma dos pagamentos (ex.: sinal pago por fora).
-    - "exceptions": lista de objetos { "payment_id": int, "exception_kind": "bank_fee" | "accountant_fee" | null, "extra_exception_kind_id": int | null, "reason": "motivo curto e objetivo" }.
+    - "exceptions": lista de objetos { "payment_id": int, "exception_kind": "bank_fee" | "accountant_fee" | null, "extra_exception_kind_id": int | null, "reason": "motivo curto e objetivo", "confidence": "high" | "attention" }.
       Use apenas as ofertas presentes em exception_offers. Não sugira exceção para payment_id já usado em matches.
+    - "pix_proof_document_ids": lista de IDs inteiros de documentos que pareçam apenas comprovantes bancários de transferência/Pix sem valor fiscal.
     Não invente IDs e não explique fora do JSON.
   TEXT
 
@@ -54,9 +68,13 @@ module AssistedSuggestionReader
       @error = nil
     end
 
-    def respond(matches: [], exceptions: [])
+    def respond(matches: [], exceptions: [], pix_proof_document_ids: [])
       @error = nil
-      @response = Result.new(matches: Array(matches), exceptions: Array(exceptions))
+      @response = Result.new(
+        matches: Array(matches),
+        exceptions: Array(exceptions),
+        pix_proof_document_ids: Array(pix_proof_document_ids)
+      )
     end
 
     def unavailable!
@@ -165,7 +183,8 @@ module AssistedSuggestionReader
 
       Result.new(
         matches: parse_matches(parsed["matches"]),
-        exceptions: parse_exceptions(parsed["exceptions"])
+        exceptions: parse_exceptions(parsed["exceptions"]),
+        pix_proof_document_ids: strict_int_array(parsed["pix_proof_document_ids"])
       )
     end
 
@@ -179,7 +198,8 @@ module AssistedSuggestionReader
           payment_ids: strict_int_array(entry["payment_ids"]),
           supporting_document_ids: strict_int_array(entry["supporting_document_ids"]),
           reason: entry["reason"].is_a?(String) ? entry["reason"] : nil,
-          draft_observation: entry["draft_observation"].is_a?(String) ? entry["draft_observation"] : nil
+          draft_observation: entry["draft_observation"].is_a?(String) ? entry["draft_observation"] : nil,
+          confidence: sanitize_confidence(entry["confidence"])
         )
       end
     end
@@ -197,9 +217,14 @@ module AssistedSuggestionReader
           payment_id: payment_id,
           exception_kind: entry["exception_kind"].is_a?(String) ? entry["exception_kind"] : nil,
           extra_exception_kind_id: strict_positive_int(entry["extra_exception_kind_id"]),
-          reason: entry["reason"].is_a?(String) ? entry["reason"] : nil
+          reason: entry["reason"].is_a?(String) ? entry["reason"] : nil,
+          confidence: sanitize_confidence(entry["confidence"])
         )
       end
+    end
+
+    def sanitize_confidence(value)
+      %w[high attention].include?(value) ? value : "attention"
     end
 
     def strict_int_array(value)

@@ -4,7 +4,11 @@ require "net/http"
 require "uri"
 
 module VisionDocumentReader
-  Result = Data.define(:kind, :amount_cents, :document_on, :payee, :chave)
+  Result = Data.define(:kind, :amount_cents, :document_on, :payee, :chave, :pix_proof) do
+    def initialize(kind: nil, amount_cents: nil, document_on: nil, payee: nil, chave: nil, pix_proof: false)
+      super
+    end
+  end
   Miss = Data.define
 
   DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -21,6 +25,7 @@ module VisionDocumentReader
     - "document_on": data do documento no formato "YYYY-MM-DD" (ou null se ilegível).
     - "payee": para nota fiscal, o nome/razão social do emitente/estabelecimento; para recibo, obrigatoriamente o nome de QUEM RECEBEU o pagamento (favorecido), NUNCA de quem pagou (pagador). Máximo 200 caracteres. Use null se ilegível.
     - "chave": chave de acesso da NF-e/NFC-e com exatamente 44 dígitos numéricos quando legível, ou null.
+    - "pix_proof": true se a imagem for comprovante bancário de transferência/Pix sem valor fiscal, senão false.
   TEXT
 
   class << self
@@ -50,13 +55,14 @@ module VisionDocumentReader
       @calls = []
     end
 
-    def set(filename, kind: nil, amount_cents: nil, document_on: nil, payee: nil, chave: nil)
+    def set(filename, kind: nil, amount_cents: nil, document_on: nil, payee: nil, chave: nil, pix_proof: false)
       @results[filename] = Result.new(
         kind: kind,
         amount_cents: amount_cents,
         document_on: document_on,
         payee: payee,
-        chave: chave
+        chave: chave,
+        pix_proof: pix_proof
       )
     end
 
@@ -216,7 +222,8 @@ module VisionDocumentReader
         amount_cents: amount_cents,
         document_on: document_on,
         payee: payee,
-        chave: chave
+        chave: chave,
+        pix_proof: payload["pix_proof"] == true
       )
     end
 

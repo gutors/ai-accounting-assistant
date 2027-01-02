@@ -17,6 +17,7 @@ class Month < ApplicationRecord
   has_many :auxiliary_statements, dependent: :restrict_with_exception
   has_many :matches, dependent: :destroy
   has_many :assisted_suggestions, dependent: :destroy
+  has_one :month_analysis, dependent: :destroy
   has_many :supporting_documents, dependent: :nullify
 
   validates :year_month, format: { with: YEAR_MONTH }
