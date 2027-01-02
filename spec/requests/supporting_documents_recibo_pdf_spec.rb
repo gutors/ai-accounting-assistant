@@ -48,7 +48,7 @@ RSpec.describe "Supporting document recibo PDF", type: :request do
     doc = identify_stream_doc(response.body)
     expect(doc.at_css("#arquivo")["value"]).to eq("Foto")
     expect(selected_option_value(doc.at_css("select#kind"))).to eq("recibo")
-    expect(doc.at_css("select#kind")["disabled"]).to be_present
+    expect(doc.at_css("select#kind")["disabled"]).to be_nil
     expect(html_visible?(doc.at_css("#chave"))).to eq(false)
     expect(doc.at_css("#amount")["value"]).to eq("155,00")
     expect(doc.at_css("#date")["value"]).to eq("2026-06-15")

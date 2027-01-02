@@ -1,0 +1,43 @@
+<section aria-labelledby="block-ready-heading" class="space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-2">
+    <h2 id="block-ready-heading" class="text-lg leading-6 font-semibold">Prontos para confirmar</h2>
+    <% if !@month.closed? && @blocks.ready_items.any? %>
+      <%= button_to "Confirmar todos os prontos (#{@blocks.ready_items.size})", "/months/#{@month.year_month}/analysis/confirm_ready", method: :post, class: "ds-btn-primary" %>
+    <% end %>
+  </div>
+  <% if @blocks.ready_items.empty? %>
+    <p class="text-ink-soft">Nenhum item pronto para confirmar em lote.</p>
+  <% else %>
+    <ul class="divide-y divide-rule rounded border border-rule bg-sheet">
+      <% @blocks.ready_items.each do |item| %>
+        <li class="flex flex-wrap items-start justify-between gap-4 p-4">
+          <div class="min-w-0 flex-1 space-y-1">
+            <% item.payments.each do |payment| %>
+              <p class="font-medium break-words"><%= payment.history %> · <span class="tabular-nums whitespace-nowrap"><%= format_reais(payment.amount_cents) %></span></p>
+            <% end %>
+            <% if item.item_kind == "match" %>
+              <p class="text-meta text-ink-soft break-words">Documentos: <%= item.documents.map { |d| "#{d.payee} (#{format_reais(d.amount_cents)})" }.join(", ") %></p>
+            <% else %>
+              <p class="text-meta text-ink-soft">Exceção: <strong class="font-medium text-ink"><%= item.label %></strong></p>
+            <% end %>
+            <p class="text-meta text-ink-soft">Motivo: <%= item.reason %></p>
+          </div>
+          <% unless @month.closed? %>
+            <%= form_with url: "/months/#{@month.year_month}/analysis/confirm_item", method: :post, class: "shrink-0" do %>
+              <%= hidden_field_tag :item_kind, item.item_kind %>
+              <% item.payments.each do |payment| %>
+                <%= hidden_field_tag "payment_ids[]", payment.id %>
+              <% end %>
+              <% item.documents.each do |doc| %>
+                <%= hidden_field_tag "supporting_document_ids[]", doc.id %>
+              <% end %>
+              <%= hidden_field_tag :exception_kind, item.exception_kind if item.exception_kind.present? %>
+              <%= hidden_field_tag :extra_exception_kind_id, item.extra_exception_kind_id if item.extra_exception_kind_id.present? %>
+              <%= button_tag "Confirmar", type: "submit", class: "ds-btn-secondary" %>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

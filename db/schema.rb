@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_17_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -60,6 +60,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "assisted_suggestions", force: :cascade do |t|
+    t.bigint "month_id", null: false
+    t.string "suggestion_type", null: false
+    t.bigint "payment_ids", default: [], null: false, array: true
+    t.bigint "supporting_document_ids", default: [], null: false, array: true
+    t.string "exception_kind"
+    t.bigint "extra_exception_kind_id"
+    t.string "reason", null: false
+    t.text "draft_observation"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "confidence", default: "attention", null: false
+    t.index ["extra_exception_kind_id"], name: "index_assisted_suggestions_on_extra_exception_kind_id"
+    t.index ["month_id"], name: "index_assisted_suggestions_on_month_id"
   end
 
   create_table "auxiliary_statements", force: :cascade do |t|
@@ -162,6 +178,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
     t.index ["month_id"], name: "index_matches_on_month_id"
   end
 
+  create_table "month_analyses", force: :cascade do |t|
+    t.bigint "month_id", null: false
+    t.string "status", default: "queued", null: false
+    t.string "error_message"
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.integer "pix_flagged_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["month_id"], name: "index_month_analyses_on_month_id", unique: true
+  end
+
   create_table "months", force: :cascade do |t|
     t.boolean "closed", default: false, null: false
     t.datetime "created_at", null: false
@@ -231,6 +259,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
     t.datetime "updated_at", null: false
     t.text "context_caption"
     t.string "intake_channel", default: "web", null: false
+    t.string "triage_status", default: "document", null: false
     t.index ["account_id"], name: "index_supporting_documents_on_account_id"
     t.index ["justification_id"], name: "index_supporting_documents_on_justification_id"
     t.index ["match_id"], name: "index_supporting_documents_on_match_id"
@@ -243,6 +272,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
   add_foreign_key "accesses", "organizations"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "assisted_suggestions", "extra_exception_kinds", on_delete: :nullify
+  add_foreign_key "assisted_suggestions", "months"
   add_foreign_key "auxiliary_statements", "bank_accounts"
   add_foreign_key "auxiliary_statements", "months"
   add_foreign_key "bank_accounts", "banks"
@@ -255,6 +286,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
   add_foreign_key "justifications", "accounts"
   add_foreign_key "justifications", "organizations"
   add_foreign_key "matches", "months"
+  add_foreign_key "month_analyses", "months"
   add_foreign_key "months", "organizations"
   add_foreign_key "organizations", "accounts", column: "principal_coordinator_account_id", on_delete: :restrict
   add_foreign_key "payments", "bank_statements"

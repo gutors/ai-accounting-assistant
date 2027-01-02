@@ -34,6 +34,11 @@
     </p>
     <div class="flex flex-wrap items-center gap-3">
       <% if movements_visible && !@month.closed? %>
+        <% if @month.month_analysis.present? %>
+          <%= link_to "Ver análise do mês", "/months/#{@month.year_month}/analysis", class: "ds-btn-secondary" %>
+        <% else %>
+          <%= button_to "Analisar mês com IA", "/months/#{@month.year_month}/analysis", method: :post, class: "ds-btn-secondary" %>
+        <% end %>
         <%= link_to "Casar pagamentos", casar_href, class: "ds-btn-secondary" %>
       <% end %>
       <% month_post_params = @bank_account_id ? { bank_account_id: @bank_account_id } : {} %>

@@ -7,16 +7,19 @@ class SupportingDocument
       [ fields, fields.amount_cents, fields.document_on, fields.payee ]
     end
 
-    def origin_after_submit(next_kind, recibo_fields, incoming_xml, parsed_nfe, identified_xml, identified_resumo, public_fields, photo_fields)
-      if next_kind == "recibo"
-        recibo_fields ? ORIGIN_PHOTO : (fields_origin.presence || ORIGIN_TYPED)
-      elsif incoming_xml && parsed_nfe
+    def origin_after_submit(
+      next_kind, recibo_fields, incoming_xml, parsed_nfe, identified_xml, identified_resumo, public_fields, photo_fields,
+      vision_used: false
+    )
+      if incoming_xml && parsed_nfe
         ORIGIN_UPLOADED_XML
       elsif identified_xml || identified_resumo
         ORIGIN_IDENTIFIED
+      elsif next_kind == "recibo"
+        recibo_fields || vision_used ? ORIGIN_PHOTO : (fields_origin.presence || ORIGIN_TYPED)
       elsif public_fields
         ORIGIN_NFC_E_PUBLIC
-      elsif photo_fields
+      elsif photo_fields || vision_used
         ORIGIN_PHOTO
       else
         fields_origin.presence || ORIGIN_TYPED

@@ -36,13 +36,22 @@ class SupportingDocument < ApplicationRecord
   has_one_attached :photo
   has_one_attached :xml
 
+  TRIAGE_STATUSES = %w[document pix_proof].freeze
+
   enum :kind, { nota_fiscal: "nota_fiscal", recibo: "recibo" }, validate: true
   validates :intake_channel, inclusion: { in: ->(_) { INTAKE_CHANNELS } }
+  validates :triage_status, inclusion: { in: TRIAGE_STATUSES }
 
   attr_accessor :preview_only, :defer_persist, :intake_filename, :intake_arquivo
 
   scope :listed, -> { with_attached_photo.with_attached_xml.order(document_on: :desc, id: :desc) }
   scope :unmatched, -> { where(match_id: nil) }
+  scope :fiscal_documents, -> { where(triage_status: "document") }
+  scope :pix_proofs, -> { where(triage_status: "pix_proof") }
+
+  def pix_proof?
+    triage_status == "pix_proof"
+  end
 
   IDENTIFY_THREADS_DEFAULT = 4
   IDENTIFY_THREADS_MIN = 1
@@ -80,7 +89,8 @@ class SupportingDocument < ApplicationRecord
     intake_channel: CHANNEL_WEB,
     photo: nil,
     xml: nil,
-    chave: nil
+    chave: nil,
+    triage_status: nil
   )
     new(organization: organization, account: account).tap do |doc|
       doc.submit(
@@ -93,7 +103,8 @@ class SupportingDocument < ApplicationRecord
         intake_channel: intake_channel,
         photo: photo,
         xml: xml,
-        chave: chave
+        chave: chave,
+        triage_status: triage_status
       )
     end
   end
@@ -247,6 +258,7 @@ class SupportingDocument < ApplicationRecord
     end
 
     next_chave = nil
+    consulted_chave = nil
     identified_xml = nil
     identified_resumo = nil
     public_fields = nil
@@ -288,6 +300,7 @@ class SupportingDocument < ApplicationRecord
       confirm_pending = false if awaiting_confirm
 
       if should_consult
+        consulted_chave = next_chave
         case consult_identified(next_chave)
         in SefazConsulta::Xml => consulta_xml
           if awaiting_confirm
@@ -397,6 +410,16 @@ class SupportingDocument < ApplicationRecord
       extract_source, incoming_photo, next_kind, skip_photo_extract, next_cents, next_on, next_payee
     )
 
+    vision = apply_vision_fallback(
+      extract_source:, incoming_photo:, skip_photo_extract:,
+      identified_delivered: parsed_nfe.present? || identified_resumo.present?,
+      public_fields:, photo_fields:, recibo_fields:, infer_from_photo:, next_kind:, next_chave:,
+      consulted_chave:, next_cents:, next_on:, next_payee:, parsed_nfe:, identified_xml:, identified_resumo:
+    )
+    next_kind, next_chave, next_cents, next_on, next_payee = vision.values_at(:kind, :chave, :cents, :on, :payee)
+    parsed_nfe, identified_xml, identified_resumo = vision.values_at(:parsed_nfe, :identified_xml, :identified_resumo)
+    vision_used = vision[:vision_used]
+
     if fields_locked? && next_kind != "recibo" && parsed_nfe.nil?
       amount_changing = attrs.key?(:amount) && next_cents != amount_cents
       date_changing = attrs.key?(:date) && next_on != document_on
@@ -446,8 +469,16 @@ class SupportingDocument < ApplicationRecord
     end
 
     next_origin = origin_after_submit(
-      next_kind, recibo_fields, incoming_xml, parsed_nfe, identified_xml, identified_resumo, public_fields, photo_fields
+      next_kind, recibo_fields, incoming_xml, parsed_nfe, identified_xml, identified_resumo, public_fields, photo_fields,
+      vision_used: vision_used
     )
+    next_triage_status = if [ ORIGIN_UPLOADED_XML, ORIGIN_IDENTIFIED ].include?(next_origin)
+      "document"
+    elsif TRIAGE_STATUSES.include?(attrs[:triage_status].to_s)
+      attrs[:triage_status].to_s
+    else
+      triage_status
+    end
     next_chave = nil if next_kind == "recibo"
     confirm_pending = false if next_kind == "recibo"
 
@@ -466,6 +497,7 @@ class SupportingDocument < ApplicationRecord
       xml: incoming_xml,
       chave: next_chave,
       fields_origin: next_origin,
+      triage_status: next_triage_status,
       identified_xml: identified_xml,
       sefaz_confirm_pending: confirm_pending
     )
@@ -511,6 +543,7 @@ class SupportingDocument < ApplicationRecord
     fields_origin:,
     context_caption: self.context_caption,
     intake_channel: self.intake_channel,
+    triage_status: self.triage_status,
     identified_xml: nil,
     sefaz_confirm_pending: false
   )
@@ -524,6 +557,7 @@ class SupportingDocument < ApplicationRecord
       intake_channel:,
       chave:,
       fields_origin:,
+      triage_status:,
       sefaz_confirm_pending:
     )
     return if preview_only
@@ -562,6 +596,7 @@ class SupportingDocument < ApplicationRecord
     intake_channel:,
     chave:,
     fields_origin:,
+    triage_status:,
     sefaz_confirm_pending:
   )
     self.kind = kind
@@ -573,6 +608,7 @@ class SupportingDocument < ApplicationRecord
     self.intake_channel = intake_channel
     self.chave = chave
     self.fields_origin = fields_origin
+    self.triage_status = triage_status
     self.sefaz_confirm_pending = sefaz_confirm_pending
   end
 
@@ -595,89 +631,12 @@ class SupportingDocument < ApplicationRecord
     Rails.logger.info("sefaz_consulta error=#{e.class}")
     SefazConsulta::Error.new
   end
-
-  def read_bytes(file)
-    if file.respond_to?(:rewind)
-      file.rewind
-      data = file.read
-      file.rewind
-      data
-    else
-      File.binread(file.path)
-    end
-  end
-
-  def uploaded?(file)
-    file.present? && filename_of(file).present?
-  end
-
-  def filename_of(file)
-    if file.respond_to?(:original_filename)
-      file.original_filename.to_s
-    elsif file.respond_to?(:filename)
-      file.filename.to_s
-    else
-      File.basename(file.path)
-    end
-  end
-
-  def photo_ext?(file)
-    PHOTO_EXT.include?(File.extname(filename_of(file)).downcase)
-  end
-
-  def xml_ext?(file)
-    File.extname(filename_of(file)).downcase == ".xml"
-  end
-
-  def oversized?(file)
-    size = if file.respond_to?(:size) && file.size
-      file.size
-    else
-      bytes = if file.respond_to?(:rewind)
-        file.rewind
-        data = file.read
-        file.rewind
-        data
-      else
-        File.binread(file.path)
-      end
-      bytes.bytesize
-    end
-    size > MAX_BYTES
-  end
-
-  def photo_source_for_extract(incoming_photo, next_kind)
-    if !persisted? && incoming_photo
-      { bytes: read_bytes(incoming_photo), filename: filename_of(incoming_photo) }
-    elsif persisted? && kind.to_s == "recibo" && next_kind == "nota_fiscal"
-      if incoming_photo
-        { bytes: read_bytes(incoming_photo), filename: filename_of(incoming_photo) }
-      elsif photo.attached?
-        { bytes: photo.download, filename: photo.filename.to_s }
-      end
-    end
-  end
-
-  def forty_four_digits(value)
-    digits = value.to_s.gsub(/\D/, "")
-    digits if digits.length == 44
-  end
-
-  def complete_triple?(amount_cents, document_on, payee)
-    amount_cents.is_a?(Integer) && amount_cents.positive? && document_on.present? && payee.present?
-  end
-
-  def parse_document_on(value)
-    return value if value.is_a?(Date)
-
-    Date.iso8601(value.to_s)
-  rescue ArgumentError, Date::Error
-    nil
-  end
 end
 
+SupportingDocument.include SupportingDocument::FileChecks
 SupportingDocument.include SupportingDocument::ContextCaption
 SupportingDocument.include SupportingDocument::ReciboPdf
+SupportingDocument.include SupportingDocument::VisionFallback
 SupportingDocument.include SupportingDocument::SefazConfirm
 SupportingDocument.extend SupportingDocument::BatchIdentify
 SupportingDocument.extend SupportingDocument::InsertBatch

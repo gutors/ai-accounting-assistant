@@ -1,0 +1,41 @@
+<% content_for :main_class, "mx-auto mt-7 max-w-6xl px-5 pb-16 md:px-8" %>
+<% content_for :title, "Revisão do mês — #{@month.year_month}" %>
+<div class="space-y-8">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-[1.75rem] leading-[1.1] font-semibold tracking-[-0.02em] md:text-display">Revisão do mês</h1>
+      <p class="mt-1 text-meta text-ink-soft"><%= month_title(@month.year_month) %> · <%= @month.year_month %></p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <% if !@month.closed? && !@analysis&.in_progress? %>
+        <%= button_to(@analysis.present? ? "Reanalisar mês" : "Analisar mês com IA", "/months/#{@month.year_month}/analysis", method: :post, class: "ds-btn-secondary") %>
+      <% end %>
+      <%= link_to "Casar pagamentos", "/months/#{@month.year_month}/matches", class: "ds-btn-secondary" %>
+      <%= link_to "Voltar ao mês", "/months/#{@month.year_month}", class: "text-caixa underline underline-offset-2" %>
+    </div>
+  </div>
+
+  <% if @analysis_error.present? %>
+    <%= render "shared/notice", message: @analysis_error %>
+  <% end %>
+
+  <% if !@month.closed? && @analysis&.in_progress? %>
+    <div role="status" aria-live="polite" class="rounded border border-rule bg-sheet p-5" data-controller="analysis-poll" data-analysis-poll-interval-ms-value="2000">
+      <p class="font-semibold">Analisando pagamentos e documentos em segundo plano…</p>
+      <p class="mt-1 text-meta text-ink-soft">Esta página atualiza automaticamente assim que a análise terminar. Nenhum casamento ou exceção é confirmado sem sua revisão.</p>
+    </div>
+  <% elsif @analysis&.failed? %>
+    <div role="alert" class="rounded border border-margem bg-sheet p-4 text-margem">
+      <p class="font-semibold"><%= @analysis.error_message.presence || MonthAnalysis::UNAVAILABLE_MESSAGE %></p>
+    </div>
+  <% elsif @analysis&.completed? && @analysis.pix_flagged_count.positive? %>
+    <p class="text-meta text-ink-soft" data-pix-flagged-count>
+      <%= @analysis.pix_flagged_count %> <%= @analysis.pix_flagged_count == 1 ? "comprovante de Pix separado" : "comprovantes de Pix separados" %> na última análise.
+    </p>
+  <% end %>
+
+  <%= render "month_analyses/block_ready" %>
+  <%= render "month_analyses/block_attention" %>
+  <%= render "month_analyses/block_missing" %>
+  <%= render "month_analyses/pix_triage" %>
+</div>

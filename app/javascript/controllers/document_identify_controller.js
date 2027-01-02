@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = [ "wait", "fields", "drop", "preview", "input", "submit", "thumb", "thumbWrap", "proofFile", "pdfThumb" ]
+  static targets = [ "wait", "fields", "drop", "preview", "input", "submit", "thumb", "thumbWrap", "proofFile", "pdfThumb", "chaveWrap" ]
 
   pick() {
     this.inputTarget.click()
@@ -74,12 +74,27 @@ export default class extends Controller {
     }
   }
 
+  kindChanged(event) {
+    const isNota = event.target.value === "nota_fiscal"
+    const chaveWrap = this.element.querySelector("[data-document-identify-target='chaveWrap']")
+    const chaveInput = this.element.querySelector("#chave")
+    if (chaveWrap) {
+      chaveWrap.hidden = !isNota
+      chaveWrap.classList.toggle("hidden", !isNota)
+    }
+    if (chaveInput) {
+      chaveInput.disabled = !isNota
+      if (!isNota) chaveInput.value = ""
+    }
+  }
+
   typed() {
     if (!this.hasSubmitTarget) return
     const amount = this.element.querySelector("#amount")
     const date = this.element.querySelector("#date")
     const payee = this.element.querySelector("#payee")
-    this.submitTarget.disabled = !(amount && amount.value && date && date.value && payee && payee.value)
+    const hasAmount = !!(amount && /[1-9]/.test(amount.value))
+    this.submitTarget.disabled = !(hasAmount && date && date.value && payee && payee.value)
   }
 
   renderIdentifyStream(body, file) {

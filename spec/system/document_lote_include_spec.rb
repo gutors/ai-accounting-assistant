@@ -219,7 +219,7 @@ RSpec.describe "Document lote include", type: :system do
   it "Incluir este sends the photo row kind it showed" do
     open_lote
     attach_file "file", write_upload("empty.jpg", "jpeg-bytes"), make_visible: true
-    expect(page).to have_field("kind", with: "Recibo", readonly: true)
+    expect(page).to have_select("kind", selected: "Recibo")
     record_lote_kinds
     find_field("amount").set("10,00")
     find_field("date").set("2026-05-10")
@@ -292,7 +292,7 @@ RSpec.describe "Document lote include", type: :system do
   it "Incluir prontos recibo FormData has no chave" do
     open_lote
     attach_file "file", write_upload("empty.jpg", "jpeg-bytes"), make_visible: true
-    expect(page).to have_field("kind", with: "Recibo", readonly: true)
+    expect(page).to have_select("kind", selected: "Recibo")
     find_field("amount").set("10,00")
     find_field("date").set("2026-05-10")
     find_field("payee").set("Mercado Bom Preço")
@@ -316,7 +316,7 @@ RSpec.describe "Document lote include", type: :system do
     find("[data-lote-id]", text: "empty.jpg").click
 
     expect(page).not_to have_css("#arquivo")
-    expect(find_field("kind", readonly: true).value).to eq("Recibo")
+    expect(find("select#kind").value).to eq("recibo")
     expect(find_field("amount").value).to eq("")
     expect(find_field("date").value).to eq("")
     expect(find_field("payee").value).to eq("")
@@ -389,7 +389,7 @@ RSpec.describe "Document lote include", type: :system do
     expect(page).to have_css('[aria-selected="true"]', text: "proc-nfe-padaria.xml")
     expect(page).to have_css("[data-document-lote-target=proof]", text: "proc-nfe-padaria.xml")
     expect(page).not_to have_css("#arquivo")
-    expect(find_field("kind", readonly: true).value).to eq("Nota fiscal")
+    expect(find("select#kind[disabled]").value).to eq("nota_fiscal")
     expect(find_field("amount", disabled: true).value).to eq("155,00")
     expect(find_field("date", disabled: true).value).to eq("2026-05-11")
     expect(find_field("payee", disabled: true).value).to eq("Padaria Central")

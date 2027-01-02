@@ -1,9 +1,12 @@
 <% filters = @list_filters || { q: "", kind: "", date_from: "", date_to: "", sort: "date", dir: "desc" } %>
+<% fiscal_docs, pix_docs = @documents.partition { |document| !document.pix_proof? } %>
 <%= list_refresh_frame("sem-mes") do %>
   <h2 class="mb-4 border-b border-rule pb-2 text-lg leading-6 font-semibold">Sem mês</h2>
   <%= render "shared/ledger_filters", url: "/supporting_documents", filters: filters, frame: "sem-mes" %>
-  <% if @documents.empty? %>
+  <% if fiscal_docs.empty? && pix_docs.empty? %>
     <p>Nenhum documento</p>
+  <% elsif fiscal_docs.empty? %>
+    <p class="text-ink-soft">Nenhum documento fiscal ou recibo nesta lista.</p>
   <% else %>
     <div class="ledger-sheet">
       <div class="ledger-row ledger-head ledger-doc">
@@ -14,7 +17,7 @@
         <span>Ações</span>
       </div>
       <ul>
-      <% @documents.each do |document| %>
+      <% fiscal_docs.each do |document| %>
         <li data-row="document" data-document-id="<%= document.id %>" class="ledger-row ledger-doc">
           <time datetime="<%= document.document_on.iso8601 %>" class="tabular-nums"><%= l(document.document_on) %></time>
           <div data-cell="payee" class="min-w-0">
@@ -45,5 +48,30 @@
       <% end %>
       </ul>
     </div>
+  <% end %>
+
+  <% if pix_docs.any? %>
+    <section aria-labelledby="sem-mes-pix-heading" class="mt-8 space-y-4" data-sem-mes-pix>
+      <h3 id="sem-mes-pix-heading" class="border-b border-rule pb-2 text-lg leading-6 font-semibold">Comprovantes de transferência/Pix (triagem)</h3>
+      <ul class="divide-y divide-rule rounded border border-rule bg-sheet">
+        <% pix_docs.each do |document| %>
+          <li data-row="pix-proof" data-document-id="<%= document.id %>" class="flex flex-wrap items-start justify-between gap-4 p-4">
+            <div class="min-w-0 flex-1 space-y-1">
+              <p class="font-medium break-words"><%= document.payee %> · <span class="tabular-nums whitespace-nowrap"><%= format_reais(document.amount_cents) %></span></p>
+              <p class="text-meta text-ink-soft"><%= l(document.document_on) %> · <%= document.recibo? ? "Recibo" : "Nota fiscal" %></p>
+              <% if document.context_caption.present? %>
+                <p class="document-caption" data-document-caption>Legenda: <%= document.context_caption %></p>
+              <% end %>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <%= button_to "Resgatar para documentos", "/supporting_documents/#{document.id}/triage", method: :patch, params: { triage_status: "document", return_to: "/supporting_documents" }, data: { turbo_frame: "_top" }, class: "ds-btn-secondary" %>
+              <% if document.month_id.nil? && (coordinator_on_focus? || document.account_id == current_account.id) %>
+                <%= button_to "Excluir", "/supporting_documents/#{document.id}", method: :delete, params: { return_to: "/supporting_documents" }, form: { data: { turbo_confirm: "Excluir este documento?", turbo_frame: "_top" } }, class: "ds-btn-secondary ds-btn-danger" %>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    </section>
   <% end %>
 <% end %>

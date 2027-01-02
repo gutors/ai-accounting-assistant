@@ -23,6 +23,10 @@ module PhotoExtractHelpers
     ReciboFields.current.set(name, amount_cents:, document_on:, payee:)
   end
 
+  def stub_vision_fields(name, kind: nil, amount_cents: nil, document_on: nil, payee: nil, chave: nil, pix_proof: false)
+    VisionDocumentReader.current.set(name, kind:, amount_cents:, document_on:, payee:, chave:, pix_proof:)
+  end
+
   def stub_public_fields(url, amount_cents: 15500, payee: "Padaria Central", document_on: Date.new(2026, 5, 11))
     PublicNfceConsulta.current.set(
       url,

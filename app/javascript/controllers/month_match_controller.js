@@ -30,6 +30,17 @@ export default class extends Controller {
   togglePayments() { this.showPayments = !this.showPayments; this.recompute() }
   toggleDocuments() { this.showDocuments = !this.showDocuments; this.recompute() }
 
+  applySuggestedException(event) {
+    const button = event.currentTarget
+    const extraId = button.dataset.extraId
+    const kind = button.dataset.kind
+    const selector = extraId
+      ? `#exception-list [role="option"][data-extra-id="${extraId}"]`
+      : `#exception-list [role="option"][data-kind="${kind}"]`
+    const option = this.element.querySelector(selector)
+    if (option) this.chooseException({ currentTarget: option })
+  }
+
   chooseException(event) {
     const option = event.currentTarget
     option.parentElement.querySelectorAll('[role="option"]').forEach((item) => item.removeAttribute("aria-current"))

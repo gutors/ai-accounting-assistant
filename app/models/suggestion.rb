@@ -1,11 +1,24 @@
 class Suggestion
   RANK = { equal: 0, format_2: 1, greater: 2, lesser: 3 }.freeze
 
-  attr_reader :payments, :supporting_documents
+  attr_reader :payments, :supporting_documents, :rank, :reason, :draft_observation, :confidence
 
-  def initialize(payments:, supporting_documents:)
+  def initialize(payments:, supporting_documents:, rank: nil, reason: nil, draft_observation: nil, assisted: false, confidence: nil)
     @payments = Array(payments)
     @supporting_documents = Array(supporting_documents)
+    @rank = rank
+    @reason = reason
+    @draft_observation = draft_observation
+    @assisted = assisted
+    @confidence = confidence
+  end
+
+  def strong?
+    %i[equal format_2].include?(rank)
+  end
+
+  def assisted?
+    @assisted == true
   end
 
   def self.assign(organization)
@@ -74,7 +87,8 @@ class Suggestion
         document_ids.each { |id| taken_documents[id] = true }
         chosen << Suggestion.new(
           payments: candidate.payments.sort_by(&:id),
-          supporting_documents: candidate.documents.sort_by(&:id)
+          supporting_documents: candidate.documents.sort_by(&:id),
+          rank: candidate.rank
         )
       end
 

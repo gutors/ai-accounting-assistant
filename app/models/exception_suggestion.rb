@@ -1,11 +1,24 @@
 class ExceptionSuggestion
   KIND = "accountant_fee".freeze
+  BASE_LABELS = {
+    "bank_fee" => "Tarifa bancária",
+    "accountant_fee" => "Honorário do contador"
+  }.freeze
 
-  attr_reader :payment, :kind
+  attr_reader :payment, :kind, :extra_exception_kind_id, :label, :reason, :confidence
 
-  def initialize(payment:)
+  def initialize(payment:, kind: KIND, extra_exception_kind_id: nil, label: nil, reason: nil, assisted: false, confidence: nil)
     @payment = payment
-    @kind = KIND
+    @kind = kind
+    @extra_exception_kind_id = extra_exception_kind_id
+    @label = label.presence || BASE_LABELS[kind.to_s]
+    @reason = reason
+    @assisted = assisted
+    @confidence = confidence
+  end
+
+  def assisted?
+    @assisted == true
   end
 
   def self.assign(organization, match_proposals: nil)
@@ -19,6 +32,7 @@ class ExceptionSuggestion
     end
 
     def proposals
+      return [] unless @organization.accountant_fee_exception_active?
       return [] unless pix_key.present? || tax_id.present?
 
       covered = covered_payment_ids

@@ -31,6 +31,8 @@ module RecordHelpers
     SupportingDocument.delete_all
     Justification.delete_all
     Match.delete_all
+    AssistedSuggestion.delete_all
+    MonthAnalysis.delete_all
     Month.delete_all
     ExtraExceptionKind.delete_all
     BankAccount.delete_all
