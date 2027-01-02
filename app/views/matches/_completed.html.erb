@@ -18,7 +18,11 @@
             <td><details><summary class="match-link">Ver detalhes</summary>
               <div class="match-details">
                 <% payments.each do |payment| %><p>Pagamento · <%= l(payment.occurred_on, format: :day_month) %> · <%= payment.history %> · <%= payment.bank_statement.bank_account.name %> · <%= format_reais(payment.amount_cents) %></p><% end %>
-                <% documents.each do |document| %><p><%= document.recibo? ? "Recibo" : "Nota fiscal" %> · <%= l(document.document_on, format: :day_month) %> · <%= document.payee %> · <%= format_reais(document.amount_cents) %></p><% end %>
+                <% documents.each do |document| %>
+                  <p>
+                    <%= document.recibo? ? "Recibo" : "Nota fiscal" %> · <%= l(document.document_on, format: :day_month) %> · <%= document.payee %> · <%= format_reais(document.amount_cents) %><% if document.context_caption.present? %> · Legenda: <%= document.context_caption %><% end %>
+                  </p>
+                <% end %>
                 <% if match.observation.present? %><p>Observação: <%= match.observation %></p><% end %>
                 <% unless @month.closed? %><%= button_to "Desfazer casamento", "/months/#{@month.year_month}/matches/#{match.id}", method: :delete, params: matches_query, class: "match-link text-margem" %><% end %>
               </div>

@@ -658,6 +658,13 @@
     text-align: right;
   }
 
+  .document-caption {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--color-ink-soft);
+    overflow-wrap: anywhere;
+  }
+
   @media (min-width: 768px) {
     .ledger-month {
       grid-template-columns: minmax(0, 1fr) 8rem 8rem 6rem;

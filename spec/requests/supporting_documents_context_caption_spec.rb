@@ -317,4 +317,97 @@ RSpec.describe "Supporting documents context caption", type: :request do
       expect(response).to redirect_to("/login")
     end
   end
+
+  describe "Display across lists, month pool, and match workspace (Criteria 11-13)" do
+    it "displays Legenda separately from observation in Sem mês for coordinator and submitter (Criterion 11)" do
+      coord, organization = signed_coordinator
+      submitter, _ = plant_submitter(organization: organization)
+      doc = plant_doc(
+        organization,
+        submitter,
+        payee: "Padaria Central",
+        amount: "155,00",
+        context_caption: "Pgto Cesar 3 notas",
+        observation: "Obs formal do contador"
+      )
+
+      [ coord, submitter ].each do |operator|
+        sign_in_as(operator, organization: organization)
+        get "/supporting_documents"
+
+        expect(response).to have_http_status(:ok)
+        row = page_doc(response.body).at_css("li[data-row='document'][data-document-id='#{doc.id}']")
+        expect(row).to be_present
+        caption_node = row.at_css("[data-document-caption]")
+        expect(caption_node.text.strip).to eq("Legenda: Pgto Cesar 3 notas")
+        expect(row.text).to include("Obs formal do contador")
+        expect(caption_node.text).not_to include("Obs formal do contador")
+      end
+    end
+
+    it "displays Legenda on pool document row in GET /months/2026-05 after accounts confirmed (Criterion 12)" do
+      account, organization = signed_coordinator
+      month, _statement = plant_month(organization)
+      month.update!(accounts_confirmed: true)
+      doc = plant_doc(
+        organization,
+        account,
+        payee: "Papelaria Central",
+        amount: "155,00",
+        context_caption: "Pgto Cesar 3 notas"
+      )
+
+      get "/months/#{month.year_month}"
+
+      expect(response).to have_http_status(:ok)
+      row = page_doc(response.body).at_css("li[data-row='pool-document'][data-document-id='#{doc.id}']")
+      expect(row).to be_present
+      expect(row.at_css("[data-document-caption]").text.strip).to eq("Legenda: Pgto Cesar 3 notas")
+    end
+
+    it "displays Legenda in match picker and confirmed match details while preserving lesser-sum observation rule (Criterion 13)" do
+      account, organization = signed_coordinator
+      month, statement = plant_month(organization)
+      month.update!(accounts_confirmed: true)
+      open_payment = plant_payment(statement, 20000, history: "PIX CESAR")
+      confirmed_payment = plant_payment(statement, 15500, history: "PIX CARTORIO")
+      open_doc = plant_doc(
+        organization,
+        account,
+        payee: "Loja do Cesar",
+        amount: "100,00",
+        context_caption: "Pgto Cesar 3 notas"
+      )
+      confirmed_doc = plant_doc(
+        organization,
+        account,
+        payee: "Cartório Central",
+        amount: "155,00",
+        context_caption: "Notas leo cartório"
+      )
+      Match.confirm(month: month, payments: [ confirmed_payment ], supporting_documents: [ confirmed_doc ])
+
+      get "/months/#{month.year_month}/matches"
+
+      expect(response).to have_http_status(:ok)
+      parsed = page_doc(response.body)
+      picker_row = parsed.at_css("[data-row='pool-document'][data-document-id='#{open_doc.id}'] .match-row-content")
+      expect(picker_row).to be_present
+      expect(picker_row.at_css("[data-document-caption]").text.strip).to eq("Legenda: Pgto Cesar 3 notas")
+
+      details_text = parsed.at_css(".match-details").text
+      expect(details_text).to include("Cartório Central")
+      expect(details_text).to include("Legenda: Notas leo cartório")
+
+      post "/months/#{month.year_month}/matches", params: {
+        screen: "matches",
+        payment_ids: [ open_payment.id ],
+        supporting_document_ids: [ open_doc.id ],
+        observation: ""
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(Match::LESSER)
+    end
+  end
 end

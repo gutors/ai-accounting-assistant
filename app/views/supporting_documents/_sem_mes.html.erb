@@ -22,8 +22,11 @@
             <% if document.photo.attached? || document.xml.attached? %>
               <p class="text-meta text-ink-soft break-all"><%= [ document.photo.attached? ? document.photo.filename : nil, document.xml.attached? ? document.xml.filename : nil ].compact.join(", ") %></p>
             <% end %>
+            <% if document.context_caption.present? %>
+              <p class="document-caption" data-document-caption>Legenda: <%= document.context_caption %></p>
+            <% end %>
             <% if document.observation.present? %>
-              <p class="text-meta text-ink-soft"><%= document.observation %></p>
+              <p class="text-meta text-ink-soft [overflow-wrap:anywhere]"><%= document.observation %></p>
             <% end %>
             <% if coordinator_on_focus? && document.month %>
               <p class="text-meta text-ink-soft">
