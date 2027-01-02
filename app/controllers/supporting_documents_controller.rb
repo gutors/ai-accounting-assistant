@@ -52,6 +52,7 @@ class SupportingDocumentsController < ApplicationController
       date: params[:date],
       payee: params[:payee],
       observation: params[:observation],
+      context_caption: params[:context_caption],
       photo: photo,
       xml: xml,
       chave: params[:chave]
@@ -89,7 +90,7 @@ class SupportingDocumentsController < ApplicationController
     end
 
     attrs = {}
-    %i[kind amount date payee observation chave].each do |key|
+    %i[kind amount date payee observation context_caption chave].each do |key|
       attrs[key] = params[key] if params.key?(key)
     end
     attrs[:photo] = params[:photo] if params[:photo].present?

@@ -1,0 +1,237 @@
+require "rails_helper"
+
+RSpec.describe "Supporting documents context caption", type: :request do
+  def signed_coordinator
+    account, organization = plant_coordinator
+    sign_in_as(account, organization: organization)
+    [ account, organization ]
+  end
+
+  def signed_submitter
+    _coord, organization = plant_coordinator
+    account, _access = plant_submitter(organization: organization)
+    sign_in_as(account, organization: organization)
+    [ account, organization ]
+  end
+
+  def plant_doc(organization, account, **overrides)
+    SupportingDocument.insert(
+      **{
+        organization: organization,
+        account: account,
+        kind: "recibo",
+        amount: "155,00",
+        date: "2026-05-11",
+        payee: "Padaria Central",
+        photo: photo_jpg
+      }.merge(overrides)
+    )
+  end
+
+  def recibo_params(**extra)
+    {
+      kind: "recibo",
+      amount: "155,00",
+      date: "2026-05-11",
+      payee: "Padaria Central",
+      photo: photo_jpg
+    }.merge(extra)
+  end
+
+  def nfe_chave
+    "43260511222333000181550010000000011123456781"
+  end
+
+  describe "POST /supporting_documents (Criteria 1-3)" do
+    it "redirects unauthenticated POST to /login" do
+      post "/supporting_documents", params: recibo_params(context_caption: "Pgto Cesar 3 notas")
+
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to("/login")
+    end
+
+    it "persists trimmed context_caption and web intake_channel for coordinator" do
+      signed_coordinator
+
+      post "/supporting_documents", params: recibo_params(context_caption: "  Pgto Cesar 3 notas  ")
+
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to("/supporting_documents")
+      doc = SupportingDocument.last
+      expect(doc.context_caption).to eq("Pgto Cesar 3 notas")
+      expect(doc.intake_channel).to eq("web")
+      expect(doc.observation).to be_nil
+    end
+
+    it "persists trimmed context_caption and web intake_channel for submitter" do
+      signed_submitter
+
+      post "/supporting_documents", params: recibo_params(context_caption: "  Pgto Cesar 3 notas  ")
+
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to("/supporting_documents")
+      doc = SupportingDocument.last
+      expect(doc.context_caption).to eq("Pgto Cesar 3 notas")
+      expect(doc.intake_channel).to eq("web")
+      expect(doc.observation).to be_nil
+    end
+
+    it "accepts 500-char context_caption and rejects 501-char with 422" do
+      signed_submitter
+
+      post "/supporting_documents", params: recibo_params(context_caption: "x" * 500)
+      expect(response).to have_http_status(:found)
+      expect(SupportingDocument.last.context_caption.length).to eq(500)
+
+      post "/supporting_documents", params: recibo_params(context_caption: "x" * 501)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Legenda de contexto pode ter no máximo 500 caracteres")
+    end
+
+    it "persists context_caption on authorized NF-e XML without overwriting fiscal fields" do
+      signed_submitter
+      xml_file = authorized_xml("proc-nfe.xml", emit: "Cartório Central", vnf: "310.00", dhemi: "2026-05-14T10:00:00-03:00", chave: nfe_chave)
+
+      post "/supporting_documents", params: {
+        kind: "nota_fiscal",
+        amount: "10,00",
+        date: "2026-05-01",
+        payee: "Errado",
+        context_caption: "Notas leo cartório",
+        xml: xml_file
+      }
+
+      expect(response).to have_http_status(:found)
+      doc = SupportingDocument.last
+      expect(doc.context_caption).to eq("Notas leo cartório")
+      expect(doc.fields_origin).to eq("uploaded_xml")
+      expect(doc.amount_cents).to eq(31000)
+      expect(doc.document_on).to eq(Date.new(2026, 5, 14))
+      expect(doc.payee).to eq("Cartório Central")
+    end
+
+    it "echoes typed context_caption in _insert_book when POST fails with 422" do
+      signed_submitter
+
+      post "/supporting_documents", params: {
+        kind: "recibo",
+        amount: "",
+        date: "2026-05-11",
+        payee: "Padaria Central",
+        context_caption: "Pgto Cesar 3 notas",
+        observation: "Obs mantida",
+        photo: photo_jpg
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      doc = page_doc(response.body)
+      textarea = doc.at_css("textarea#context_caption")
+      expect(textarea).to be_present
+      expect(textarea.text.strip).to eq("Pgto Cesar 3 notas")
+    end
+  end
+
+  describe "GET /supporting_documents/:id/edit and PATCH /supporting_documents/:id (Criteria 4-5)" do
+    it "allows coordinator to update web context_caption without altering observation" do
+      account, organization = signed_coordinator
+      doc = plant_doc(
+        organization,
+        account,
+        payee: "Padaria Central",
+        amount: "155,00",
+        observation: "Obs formal",
+        context_caption: "Legenda inicial"
+      )
+
+      get "/supporting_documents/#{doc.id}/edit"
+      expect(response).to have_http_status(:ok)
+      parsed = page_doc(response.body)
+      expect(parsed.at_css("label[for='context_caption']").text.strip).to eq("Legenda de contexto (opcional)")
+      expect(parsed.at_css("textarea#context_caption")["disabled"]).to be_nil
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Legenda revisada" }
+
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to("/supporting_documents")
+      expect(doc.reload.context_caption).to eq("Legenda revisada")
+      expect(doc.observation).to eq("Obs formal")
+    end
+
+    it "allows owning submitter to update web context_caption when document has no month" do
+      submitter, organization = signed_submitter
+      doc = plant_doc(
+        organization,
+        submitter,
+        payee: "Padaria Central",
+        amount: "155,00",
+        context_caption: "Legenda inicial"
+      )
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Legenda do submitter" }
+
+      expect(response).to have_http_status(:found)
+      expect(doc.reload.context_caption).to eq("Legenda do submitter")
+    end
+
+    it "returns 404 when non-owner submitter attempts to PATCH another submitter's document" do
+      _coord, organization = plant_coordinator
+      owner, _ = plant_submitter(organization: organization, email: "owner@example.com")
+      other, _ = plant_submitter(organization: organization, email: "other@example.com")
+      doc = plant_doc(organization, owner, payee: "Padaria Central", amount: "155,00", context_caption: "Original")
+      sign_in_as(other, organization: organization)
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Invasao" }
+
+      expect(response).to have_http_status(:not_found)
+      expect(doc.reload.context_caption).to eq("Original")
+    end
+
+    it "returns 422 Mês fechado when updating context_caption on a closed-month document" do
+      account, organization = signed_coordinator
+      month, _statement = plant_month(organization)
+      doc = plant_doc(organization, account, payee: "Padaria Central", amount: "155,00", context_caption: "Legenda preservada")
+      doc.update!(month: month)
+      month.update!(closed: true)
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Alteracao indevida" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Mês fechado")
+      expect(doc.reload.context_caption).to eq("Legenda preservada")
+    end
+
+    it "renders disabled Legenda original (WhatsApp) on edit and rejects PATCH changes to context_caption while allowing observation" do
+      account, organization = signed_coordinator
+      doc = SupportingDocument.insert(
+        organization: organization,
+        account: account,
+        kind: "recibo",
+        amount: "155,00",
+        date: "2026-05-11",
+        payee: "Padaria Central",
+        context_caption: "Sinal pagamento César 27/08",
+        intake_channel: SupportingDocument::CHANNEL_WHATSAPP,
+        photo: photo_jpg
+      )
+
+      get "/supporting_documents/#{doc.id}/edit"
+      expect(response).to have_http_status(:ok)
+      parsed = page_doc(response.body)
+      expect(parsed.at_css("label[for='context_caption']").text.strip).to eq("Legenda original (WhatsApp)")
+      caption_field = parsed.at_css("textarea#context_caption")
+      expect(caption_field["disabled"]).to be_present
+      expect(caption_field.text.strip).to eq("Sinal pagamento César 27/08")
+      expect(parsed.at_css("textarea#observation")["disabled"]).to be_nil
+
+      patch "/supporting_documents/#{doc.id}", params: { context_caption: "Nova legenda" }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("A legenda original enviada por outro canal não pode ser alterada")
+      expect(doc.reload.context_caption).to eq("Sinal pagamento César 27/08")
+
+      patch "/supporting_documents/#{doc.id}", params: { observation: "Nota do coordenador" }
+      expect(response).to have_http_status(:found)
+      expect(doc.reload.observation).to eq("Nota do coordenador")
+      expect(doc.context_caption).to eq("Sinal pagamento César 27/08")
+    end
+  end
+end

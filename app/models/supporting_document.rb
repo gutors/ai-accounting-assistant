@@ -37,6 +37,7 @@ class SupportingDocument < ApplicationRecord
   has_one_attached :xml
 
   enum :kind, { nota_fiscal: "nota_fiscal", recibo: "recibo" }, validate: true
+  validates :intake_channel, inclusion: { in: ->(_) { INTAKE_CHANNELS } }
 
   attr_accessor :preview_only, :defer_persist, :intake_filename, :intake_arquivo
 
@@ -67,9 +68,33 @@ class SupportingDocument < ApplicationRecord
     end
   end
 
-  def self.insert(organization:, account:, kind: nil, amount:, date:, payee:, observation: nil, photo: nil, xml: nil, chave: nil)
+  def self.insert(
+    organization:,
+    account:,
+    kind: nil,
+    amount:,
+    date:,
+    payee:,
+    observation: nil,
+    context_caption: nil,
+    intake_channel: CHANNEL_WEB,
+    photo: nil,
+    xml: nil,
+    chave: nil
+  )
     new(organization: organization, account: account).tap do |doc|
-      doc.submit(kind: kind, amount: amount, date: date, payee: payee, observation: observation, photo: photo, xml: xml, chave: chave)
+      doc.submit(
+        kind: kind,
+        amount: amount,
+        date: date,
+        payee: payee,
+        observation: observation,
+        context_caption: context_caption,
+        intake_channel: intake_channel,
+        photo: photo,
+        xml: xml,
+        chave: chave
+      )
     end
   end
 
@@ -401,6 +426,11 @@ class SupportingDocument < ApplicationRecord
       return self
     end
 
+    caption_and_channel = resolve_context_caption_and_channel(attrs)
+    return self unless caption_and_channel
+
+    next_context_caption, next_intake_channel = caption_and_channel
+
     will_have_photo = incoming_photo.present? || (persisted? && photo.attached?)
     will_have_xml = incoming_xml.present? || identified_xml.present? || (persisted? && xml.attached?)
     unless preview_only
@@ -430,6 +460,8 @@ class SupportingDocument < ApplicationRecord
       document_on: next_on,
       payee: next_payee,
       observation: next_observation,
+      context_caption: next_context_caption,
+      intake_channel: next_intake_channel,
       photo: incoming_photo,
       xml: incoming_xml,
       chave: next_chave,
@@ -467,9 +499,32 @@ class SupportingDocument < ApplicationRecord
 
   private
 
-  def persist_document(kind:, amount_cents:, document_on:, payee:, observation:, photo:, xml:, chave:, fields_origin:, identified_xml: nil, sefaz_confirm_pending: false)
+  def persist_document(
+    kind:,
+    amount_cents:,
+    document_on:,
+    payee:,
+    observation:,
+    photo:,
+    xml:,
+    chave:,
+    fields_origin:,
+    context_caption: self.context_caption,
+    intake_channel: self.intake_channel,
+    identified_xml: nil,
+    sefaz_confirm_pending: false
+  )
     assign_intake(
-      kind:, amount_cents:, document_on:, payee:, observation:, chave:, fields_origin:, sefaz_confirm_pending:
+      kind:,
+      amount_cents:,
+      document_on:,
+      payee:,
+      observation:,
+      context_caption:,
+      intake_channel:,
+      chave:,
+      fields_origin:,
+      sefaz_confirm_pending:
     )
     return if preview_only
 
@@ -497,12 +552,25 @@ class SupportingDocument < ApplicationRecord
     end
   end
 
-  def assign_intake(kind:, amount_cents:, document_on:, payee:, observation:, chave:, fields_origin:, sefaz_confirm_pending:)
+  def assign_intake(
+    kind:,
+    amount_cents:,
+    document_on:,
+    payee:,
+    observation:,
+    context_caption:,
+    intake_channel:,
+    chave:,
+    fields_origin:,
+    sefaz_confirm_pending:
+  )
     self.kind = kind
     self.amount_cents = amount_cents
     self.document_on = document_on
     self.payee = payee
     self.observation = observation
+    self.context_caption = context_caption
+    self.intake_channel = intake_channel
     self.chave = chave
     self.fields_origin = fields_origin
     self.sefaz_confirm_pending = sefaz_confirm_pending
@@ -608,6 +676,7 @@ class SupportingDocument < ApplicationRecord
   end
 end
 
+SupportingDocument.include SupportingDocument::ContextCaption
 SupportingDocument.include SupportingDocument::ReciboPdf
 SupportingDocument.include SupportingDocument::SefazConfirm
 SupportingDocument.extend SupportingDocument::BatchIdentify

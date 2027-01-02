@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_14_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_15_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -229,6 +229,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_14_130000) do
     t.string "payee", null: false
     t.boolean "sefaz_confirm_pending", default: false, null: false
     t.datetime "updated_at", null: false
+    t.text "context_caption"
+    t.string "intake_channel", default: "web", null: false
     t.index ["account_id"], name: "index_supporting_documents_on_account_id"
     t.index ["justification_id"], name: "index_supporting_documents_on_justification_id"
     t.index ["match_id"], name: "index_supporting_documents_on_match_id"

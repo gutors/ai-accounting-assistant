@@ -7,6 +7,7 @@
 <% date_value = identified && identification.document_on ? identification.document_on.iso8601 : params[:date] %>
 <% payee_value = identified ? identification.payee : params[:payee] %>
 <% chave_value = identified ? identification.chave : params[:chave] %>
+<% context_caption_value = identified ? identification.context_caption : params[:context_caption] %>
 <% kind_value = identified ? identification.kind : params[:kind] %>
 <% submit_disabled = identified && identification.recibo? && identification.amount_cents.to_i <= 0 %>
 <div id="identify-book" class="grid max-w-[28rem] content-start gap-4">
@@ -56,6 +57,10 @@
       <% if locked && nf %>
         <%= hidden_field_tag :chave, chave_value %>
       <% end %>
+    </div>
+    <div>
+      <label for="context_caption" class="mb-1 block font-medium">Legenda de contexto (opcional)</label>
+      <%= text_area_tag :context_caption, context_caption_value, id: "context_caption", class: "w-full rounded border border-rule bg-sheet px-3 py-2", rows: 2 %>
     </div>
     <div>
       <label for="observation" class="mb-1 block font-medium">Observação (opcional)</label>
