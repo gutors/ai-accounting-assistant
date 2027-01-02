@@ -234,4 +234,87 @@ RSpec.describe "Supporting documents context caption", type: :request do
       expect(doc.context_caption).to eq("Sinal pagamento César 27/08")
     end
   end
+
+  describe "POST /supporting_documents/batch (Criterion 8)" do
+    it "applies batch_caption fallback and preserves per-item context_caption override" do
+      signed_coordinator
+
+      post "/supporting_documents/batch", params: {
+        batch_caption: "Pgto Cesar 3 notas",
+        documents: [
+          {
+            kind: "recibo",
+            amount: "100,00",
+            date: "2026-05-10",
+            payee: "Padaria Central",
+            file: photo_named("nota1.jpg")
+          },
+          {
+            kind: "recibo",
+            amount: "55,00",
+            date: "2026-05-11",
+            payee: "Posto Shell",
+            context_caption: "Cupom combustível",
+            file: photo_named("nota2.jpg")
+          }
+        ]
+      }
+
+      expect(response).to have_http_status(:found)
+      docs = SupportingDocument.order(:id).to_a
+      expect(docs.size).to eq(2)
+      expect(docs[0].context_caption).to eq("Pgto Cesar 3 notas")
+      expect(docs[0].intake_channel).to eq("web")
+      expect(docs[1].context_caption).to eq("Cupom combustível")
+      expect(docs[1].intake_channel).to eq("web")
+    end
+
+    it "returns 422 and persists 0 documents when batch_caption exceeds 500 characters" do
+      signed_coordinator
+
+      post "/supporting_documents/batch", params: {
+        batch_caption: "c" * 501,
+        documents: [
+          {
+            kind: "recibo",
+            amount: "100,00",
+            date: "2026-05-10",
+            payee: "Padaria Central",
+            file: photo_named("nota1.jpg")
+          }
+        ]
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Legenda de contexto pode ter no máximo 500 caracteres")
+      expect(SupportingDocument.count).to eq(0)
+    end
+
+    it "returns 404 for submitter POST /supporting_documents/batch" do
+      signed_submitter
+
+      post "/supporting_documents/batch", params: {
+        batch_caption: "Pgto Cesar 3 notas",
+        documents: [
+          {
+            kind: "recibo",
+            amount: "100,00",
+            date: "2026-05-10",
+            payee: "Padaria Central",
+            file: photo_named("nota1.jpg")
+          }
+        ]
+      }
+
+      expect(response).to have_http_status(:not_found)
+      expect(SupportingDocument.count).to eq(0)
+    end
+
+    it "redirects unauthenticated POST /supporting_documents/batch to /login" do
+      post "/supporting_documents/batch", params: { batch_caption: "Pgto Cesar 3 notas" }
+
+      expect(response).to have_http_status(:found)
+      expect(response).to redirect_to("/login")
+    end
+  end
 end

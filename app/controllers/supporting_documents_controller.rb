@@ -69,7 +69,8 @@ class SupportingDocumentsController < ApplicationController
     inserted, failure = SupportingDocument.insert_batch(
       organization: focused_organization,
       account: current_account,
-      documents: batch_documents
+      documents: batch_documents,
+      batch_caption: params[:batch_caption]
     )
     if failure
       refuse_insert(failure)

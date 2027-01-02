@@ -263,4 +263,59 @@ RSpec.describe "SupportingDocument context caption", type: :model do
       expect(sheet_text(parsed)).not_to include("Pgto Cesar 3 notas")
     end
   end
+
+  describe "Criterion 8: insert_batch batch_caption fallback and per-item override" do
+    it "applies batch_caption to items without context_caption and respects per-item override" do
+      inserted, failure = SupportingDocument.insert_batch(
+        organization: organization,
+        account: account,
+        batch_caption: "  Pgto Cesar 3 notas  ",
+        documents: [
+          {
+            kind: "recibo",
+            amount: "100,00",
+            date: "2026-05-10",
+            payee: "Padaria Central",
+            file: photo_named("nota1.jpg")
+          },
+          {
+            kind: "recibo",
+            amount: "55,00",
+            date: "2026-05-11",
+            payee: "Posto Shell",
+            context_caption: "  Cupom combustível  ",
+            file: photo_named("nota2.jpg")
+          }
+        ]
+      )
+
+      expect(failure).to be_nil
+      expect(inserted.size).to eq(2)
+      expect(inserted[0].context_caption).to eq("Pgto Cesar 3 notas")
+      expect(inserted[0].intake_channel).to eq("web")
+      expect(inserted[1].context_caption).to eq("Cupom combustível")
+      expect(inserted[1].intake_channel).to eq("web")
+    end
+
+    it "rejects batch_caption over 500 characters and persists zero documents" do
+      inserted, failure = SupportingDocument.insert_batch(
+        organization: organization,
+        account: account,
+        batch_caption: "b" * (SupportingDocument::CONTEXT_CAPTION_MAX + 1),
+        documents: [
+          {
+            kind: "recibo",
+            amount: "100,00",
+            date: "2026-05-10",
+            payee: "Padaria Central",
+            file: photo_named("nota1.jpg")
+          }
+        ]
+      )
+
+      expect(inserted).to eq([])
+      expect(failure).to eq(SupportingDocument::CONTEXT_CAPTION_LENGTH)
+      expect(SupportingDocument.count).to eq(0)
+    end
+  end
 end
