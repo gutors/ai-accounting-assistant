@@ -91,6 +91,7 @@ RSpec.configure do |config|
     PhotoSymbols.reset!
     PhotoFields.reset!
     ReciboFields.reset!
+    VisionDocumentReader.reset!
     PhotoOcr.reset!
     PhotoZbar.reset!
     PhotoPdf.reset!
