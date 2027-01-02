@@ -111,6 +111,10 @@ Obrigatórias para o login local: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
 | `SMTP_PASSWORD` | Senha SMTP |
 | `GOOGLE_DRIVE_REFRESH_TOKEN` | Conta escritora do Drive no fechar para envio. Não é o login do operador |
 | `SEFAZ_WRAP_KEY` | Embrulha o certificado A1. Sem ela, instalar o certificado e a consulta identificada ficam de fora; o resto do fechamento segue |
+| `AI_VISION_API_KEY` | Opcional. Ativa a leitura assistida por visão compatível com OpenAI em fotos/PDFs quando a extração local não fecha o trio; sem ela, o envio usa apenas extração local e digitação manual |
+| `AI_VISION_BASE_URL` | Opcional. URL base do endpoint de visão compatível com OpenAI (`https://api.openai.com/v1` quando vazia) |
+| `AI_VISION_MODEL` | Opcional. Nome do modelo de visão (`gpt-4o-mini` quando vazia) |
+| `AI_VISION_TIMEOUT_SECONDS` | Opcional. Timeout HTTP em segundos, limitado a `1..60` (`15` quando vazia) |
 | `ORGANIZATION_NAME`, `COORDINATOR_EMAIL` | Só no `coordinator:bootstrap` |
 
 A foto da nota usa o binário `tesseract` no `PATH`, com os idiomas `por` e `eng`. Sem ele, a leitura volta vazia e a chave continua digitada.

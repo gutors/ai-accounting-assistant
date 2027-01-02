@@ -161,4 +161,43 @@ RSpec.describe "Supporting documents vision preview and batch save", type: :requ
     expect(docs[1].kind).to eq("recibo")
     expect(docs[1].chave).to be_nil
   end
+
+  it "POST identify_batch isolates a failing vision read to that file (criterion 11)" do
+    signed_in
+    VisionDocumentReader.current.fail_with("falha.jpg", Timeout::Error.new("timeout"))
+    stub_vision_fields(
+      "ok.jpg",
+      kind: "recibo",
+      amount_cents: 6500,
+      document_on: Date.new(2026, 8, 19),
+      payee: "Ana Costa"
+    )
+
+    post "/supporting_documents/identify_batch", params: {
+      files: [ photo_jpg("falha.jpg"), photo_jpg("ok.jpg") ]
+    }
+
+    expect(response).to have_http_status(:ok)
+    items = response.parsed_body.fetch("items")
+    expect(items.size).to eq(2)
+    expect(items[0]).to include(
+      "filename" => "falha.jpg",
+      "ok" => true,
+      "amount" => "",
+      "date" => "",
+      "payee" => "",
+      "origin" => "Digitado",
+      "locked" => false
+    )
+    expect(items[1]).to include(
+      "filename" => "ok.jpg",
+      "ok" => true,
+      "kind" => "recibo",
+      "amount" => "65,00",
+      "date" => "2026-08-19",
+      "payee" => "Ana Costa",
+      "origin" => "Lido da foto",
+      "locked" => false
+    )
+  end
 end
